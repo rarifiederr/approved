@@ -4,7 +4,10 @@
   "include": [
     "out/src/naming/**/*.js",
     "out/src/imageCompare/diff.js",
-    "out/src/imageCompare/imageTypes.js"
+    "out/src/imageCompare/imageTypes.js",
+    "out/src/glob.js",
+    "out/src/failedLog.js",
+    "out/src/config/values.js"
   ],
   "reporter": ["text", "lcov"],
   "check-coverage": true,

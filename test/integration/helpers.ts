@@ -98,3 +98,68 @@ export async function closeAllEditors(): Promise<void> {
 export function allTabs(): vscode.Tab[] {
   return vscode.window.tabGroups.all.flatMap((group) => group.tabs);
 }
+
+/** Sets an `approved.*` setting in the sample workspace's settings, for one test. */
+export async function setSetting(name: string, value: unknown): Promise<void> {
+  await vscode.workspace
+    .getConfiguration('approved')
+    .update(name, value, vscode.ConfigurationTarget.Workspace);
+  await waitFor(
+    `approved.${name} to change`,
+    () =>
+      JSON.stringify(vscode.workspace.getConfiguration('approved').get(name)) ===
+      JSON.stringify(value),
+  );
+}
+
+/** Puts every `approved.*` setting the tests change back to its default. */
+export async function resetSettings(): Promise<void> {
+  const config = vscode.workspace.getConfiguration('approved');
+  for (const name of [
+    'exclude',
+    'approveAction',
+    'confirmBulk',
+    'confirmSingle',
+    'fileTokens',
+    'imageExtensions',
+    'onNewReceived',
+  ]) {
+    if (config.inspect(name)?.workspaceValue !== undefined) {
+      await config.update(name, undefined, vscode.ConfigurationTarget.Workspace);
+    }
+  }
+}
+
+/** Creates files through a workspace edit, which the extension hears about at once. */
+export async function createFiles(files: Record<string, string | Uint8Array>): Promise<void> {
+  const edit = new vscode.WorkspaceEdit();
+  for (const [path, content] of Object.entries(files)) {
+    edit.createFile(scratch(path), {
+      overwrite: true,
+      contents: typeof content === 'string' ? new TextEncoder().encode(content) : content,
+    });
+  }
+  assert.ok(await vscode.workspace.applyEdit(edit), 'could not create the test files');
+}
+
+export function pause(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/** The name at the end of a URI's path. */
+export function nameOf(uri: vscode.Uri): string {
+  return uri.path.slice(uri.path.lastIndexOf('/') + 1);
+}
+
+/** Some systems have no trash, such as a dev container's mounted folder. */
+export async function trashWorks(): Promise<boolean> {
+  await resetScratch();
+  const probe = scratch('trash-probe.txt');
+  await writeFile(probe, 'probe');
+  try {
+    await vscode.workspace.fs.delete(probe, { useTrash: true });
+    return true;
+  } catch {
+    return false;
+  }
+}

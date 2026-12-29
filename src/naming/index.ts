@@ -7,4 +7,5 @@ export {
   type ClassifyOptions,
   type Side,
   type Tokens,
+  validateTokens,
 } from './pairs';

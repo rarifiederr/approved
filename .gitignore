@@ -6,3 +6,4 @@ coverage/
 *.vsix
 sample-workspace/.scratch/
 /screenshots/
+sample-workspace/.vscode/

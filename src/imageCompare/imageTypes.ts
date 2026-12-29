@@ -30,7 +30,23 @@ export function imageMimeType(path: string): string | undefined {
     : undefined;
 }
 
-/** Whether `path` should open in the image compare view. */
-export function isImagePath(path: string): boolean {
-  return imageMimeType(path) !== undefined;
+/**
+ * The MIME type to hand the webview for `path`: the known one, or `image/<ext>` for an extension
+ * added through the `approved.imageExtensions` setting.
+ */
+export function mimeTypeFor(path: string): string {
+  const ext = lastExtension(path);
+  return imageMimeType(path) ?? (ext === '' ? 'application/octet-stream' : `image/${ext}`);
+}
+
+/**
+ * Whether `path` should open in the image compare view. `extensions` comes from the
+ * `approved.imageExtensions` setting: lower-case, without dots.
+ */
+export function isImagePath(
+  path: string,
+  extensions: readonly string[] = IMAGE_EXTENSIONS,
+): boolean {
+  const ext = lastExtension(path);
+  return ext !== '' && extensions.includes(ext);
 }

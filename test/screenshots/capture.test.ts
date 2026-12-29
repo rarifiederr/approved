@@ -1,6 +1,6 @@
 /**
- * Takes the screenshots for pull requests and the README: the Explorer menu, the text compare and
- * each image compare mode. Runs only with `npm run test:screenshots`, on Linux under Xvfb, and
+ * Takes the screenshots for pull requests and the README: the Explorer menu, the text compare, each
+ * image compare mode, the Approvals view, review mode and the new-file notification. Runs only with `npm run test:screenshots`, on Linux under Xvfb, and
  * needs `xdotool` and ImageMagick's `import`. CI uploads the pictures as an artifact.
  */
 import * as assert from 'node:assert/strict';
@@ -12,6 +12,9 @@ import type { ImageCompareMode } from '../../src/imageCompare/protocol';
 import {
   activeApi,
   closeAllEditors,
+  createFiles,
+  removeScratch,
+  resetScratch,
   sample,
   waitFor,
   waitForDiffTab,
@@ -118,5 +121,49 @@ describe('Screenshots', function () {
     await panel.setMode('side-by-side');
     await closeAllEditors();
     await vscode.commands.executeCommand('workbench.view.explorer');
+  });
+
+  it('Approvals view', async () => {
+    const api = await activeApi();
+    await api.pending.ready;
+    await vscode.commands.executeCommand('workbench.view.explorer');
+    await vscode.commands.executeCommand('workbench.files.action.collapseExplorerFolders');
+    await vscode.commands.executeCommand('approved.approvals.focus');
+    await settle();
+    capture('approvals-view');
+  });
+
+  it('review mode', async () => {
+    const api = await activeApi();
+    await vscode.commands.executeCommand('approved.review', sample('text'));
+    await waitForDiffTab();
+    await waitFor('the review', () => api.statusBar.text?.includes('Reviewing'));
+    await settle();
+    capture('review-mode');
+    api.review.stop();
+    await closeAllEditors();
+  });
+
+  it('new received files notification', async () => {
+    const api = await activeApi();
+    await resetScratch();
+    await pause(1500);
+    await vscode.commands.executeCommand('notifications.clearAll');
+    const announced = new Promise<void>((resolve) => {
+      const listener = api.notifier.onDidAnnounce(() => {
+        listener.dispose();
+        resolve();
+      });
+    });
+    await createFiles({
+      'Orders.total.received.txt': '42',
+      'Orders.tax.received.txt': '4.2',
+      'Orders.list.received.json': '[]',
+    });
+    await announced;
+    await pause(1200);
+    capture('new-files-notification');
+    await vscode.commands.executeCommand('notifications.clearAll');
+    await removeScratch();
   });
 });
