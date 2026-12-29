@@ -142,7 +142,26 @@ describe('Approve', () => {
   });
 });
 
+/** Some systems have no trash, such as a dev container's mounted folder. */
+async function trashWorks(): Promise<boolean> {
+  await resetScratch();
+  const probe = scratch('trash-probe.txt');
+  await writeFile(probe, 'probe');
+  try {
+    await vscode.workspace.fs.delete(probe, { useTrash: true });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 describe('Reject', () => {
+  before(async function () {
+    if (!(await trashWorks())) {
+      // Reject then asks in a modal dialog whether to delete permanently, which tests cannot answer.
+      this.skip();
+    }
+  });
   beforeEach(resetScratch);
   afterEach(async () => {
     await closeAllEditors();
