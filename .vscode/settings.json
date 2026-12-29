@@ -1,0 +1,7 @@
+{
+  "editor.defaultFormatter": "esbenp.prettier-vscode",
+  "editor.formatOnSave": true,
+  "files.exclude": { "out": true, "dist": false },
+  "search.exclude": { "out": true, "dist": true, "coverage": true, ".vscode-test": true },
+  "typescript.tsc.autoDetect": "off"
+}

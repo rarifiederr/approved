@@ -1,0 +1,4 @@
+text/Calculator.adds.received.txt -> text/Calculator.adds.approved.txt
+text/Report.render.received.html -> text/Report.render.approved.html
+new-test/NewFeature.works.received.txt -> new-test/NewFeature.works.approved.txt
+screenshots/LoginPage.renders.received.png -> screenshots/LoginPage.renders.approved.png
