@@ -115,6 +115,8 @@ export class ImageComparePanel implements vscode.Disposable {
   stats: DiffStats | undefined;
   /** The mode the webview last drew. */
   renderedMode: ImageCompareMode | undefined;
+  /** The last error the webview reported, if any. */
+  lastError: string | undefined;
 
   constructor(
     readonly pair: UriPair,
@@ -209,6 +211,7 @@ export class ImageComparePanel implements vscode.Disposable {
         this.renderedEmitter.fire(message.mode);
         break;
       case 'error':
+        this.lastError = message.message;
         this.log.error(`Image compare for ${this.pair.label}: ${message.message}`);
         break;
     }
@@ -272,7 +275,8 @@ async function readImage(uri: vscode.Uri): Promise<ImageFile | null> {
     name: fileName(uri),
     mime: imageMimeType(uri.path) ?? 'application/octet-stream',
     size: bytes.byteLength,
-    bytes,
+    // Node's readFile can hand back a view into a shared buffer, which does not survive postMessage.
+    base64: Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString('base64'),
   };
 }
 

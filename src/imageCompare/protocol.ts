@@ -13,7 +13,8 @@ export interface ImageFile {
   readonly name: string;
   readonly mime: string;
   readonly size: number;
-  readonly bytes: Uint8Array;
+  /** The file's bytes, base64-encoded so they survive the message channel's serialization. */
+  readonly base64: string;
 }
 
 /** What the difference between the two images came to, as the webview measured it. */

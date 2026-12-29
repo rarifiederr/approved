@@ -107,7 +107,7 @@ async function decode(file: ImageFile | null): Promise<LoadedImage | null> {
   if (!file) {
     return null;
   }
-  const url = URL.createObjectURL(new Blob([new Uint8Array(file.bytes)], { type: file.mime }));
+  const url = URL.createObjectURL(new Blob([fromBase64(file.base64)], { type: file.mime }));
   const img = new Image();
   img.src = url;
   await img.decode();
@@ -605,6 +605,15 @@ function messageElement(text: string): HTMLElement {
   p.className = 'message';
   p.textContent = text;
   return p;
+}
+
+function fromBase64(base64: string): Uint8Array<ArrayBuffer> {
+  const binary = atob(base64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return bytes;
 }
 
 function saveState(): void {

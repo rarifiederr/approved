@@ -1,0 +1,118 @@
+/**
+ * Takes the screenshots for pull requests and the README: the Explorer menu, the text compare and
+ * each image compare mode. Runs only with `npm run test:screenshots`, on Linux under Xvfb, and
+ * needs `xdotool` and ImageMagick's `import`. CI uploads the pictures as an artifact.
+ */
+import * as assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import * as vscode from 'vscode';
+import type { ImageCompareMode } from '../../src/imageCompare/protocol';
+import {
+  activeApi,
+  closeAllEditors,
+  sample,
+  waitFor,
+  waitForDiffTab,
+} from '../integration/helpers';
+
+const WIDTH = 1400;
+const HEIGHT = 860;
+const OUT = process.env['SCREENSHOT_DIR'] ?? resolve(__dirname, '..', '..', '..', 'screenshots');
+
+function run(command: string, args: string[]): string {
+  return execFileSync(command, args, { encoding: 'utf8' }).trim();
+}
+
+function pause(ms: number): Promise<void> {
+  return new Promise((done) => setTimeout(done, ms));
+}
+
+let windowId = '';
+
+function capture(name: string): void {
+  run('import', [
+    '-window',
+    'root',
+    '-crop',
+    `${String(WIDTH)}x${String(HEIGHT)}+0+0`,
+    join(OUT, `${name}.png`),
+  ]);
+}
+
+async function settle(): Promise<void> {
+  await vscode.commands.executeCommand('notifications.clearAll');
+  await pause(1200);
+}
+
+describe('Screenshots', function () {
+  this.timeout(120000);
+
+  before(async () => {
+    mkdirSync(OUT, { recursive: true });
+    await activeApi();
+    const ids = run('xdotool', ['search', '--onlyvisible', '--class', 'code']).split('\n');
+    windowId = ids[ids.length - 1] ?? '';
+    assert.ok(windowId, 'no VS Code window found');
+    run('xdotool', ['windowmove', windowId, '0', '0']);
+    run('xdotool', ['windowsize', windowId, String(WIDTH), String(HEIGHT)]);
+    run('xdotool', ['windowfocus', '--sync', windowId]);
+    await closeAllEditors();
+    await vscode.commands.executeCommand('workbench.action.closePanel');
+    await pause(1500);
+  });
+
+  it('Explorer context menu on a received file', async () => {
+    const received = sample('screenshots/Dashboard.loads.received.png');
+    await vscode.commands.executeCommand('revealInExplorer', received);
+    await settle();
+    run('xdotool', ['windowfocus', '--sync', windowId]);
+    run('xdotool', ['key', 'shift+F10']);
+    await pause(1200);
+    capture('context-menu');
+    run('xdotool', ['key', 'Escape']);
+    await pause(300);
+  });
+
+  it('text compare', async () => {
+    await vscode.commands.executeCommand(
+      'approved.compare',
+      sample('text/Calculator.adds.received.txt'),
+    );
+    await waitForDiffTab();
+    await settle();
+    capture('text-compare');
+    await closeAllEditors();
+  });
+
+  it('text compare with no approved file yet', async () => {
+    await vscode.commands.executeCommand(
+      'approved.compare',
+      sample('new-test/NewFeature.works.received.txt'),
+    );
+    await waitForDiffTab();
+    await settle();
+    capture('text-compare-new-test');
+    await closeAllEditors();
+  });
+
+  it('image compare modes', async () => {
+    const api = await activeApi();
+    const received = sample('screenshots/Dashboard.loads.received.png');
+    await vscode.commands.executeCommand('workbench.action.closeSidebar');
+    await vscode.commands.executeCommand('approved.compare', received);
+    const panel = await waitFor('the image view', () => api.images.panelFor(received));
+    await waitFor('the difference', () => panel.stats, 15000);
+    const modes: ImageCompareMode[] = ['side-by-side', 'difference', 'swipe', 'onion-skin'];
+    for (const mode of modes) {
+      await panel.setMode(mode);
+      await waitFor(`the ${mode} mode`, () => panel.renderedMode === mode);
+      await settle();
+      capture(`image-${mode}`);
+    }
+    await panel.setMode('side-by-side');
+    await closeAllEditors();
+    await vscode.commands.executeCommand('workbench.view.explorer');
+  });
+});

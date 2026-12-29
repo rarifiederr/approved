@@ -25,7 +25,10 @@ function waitForStats(
 ): Promise<DiffStats> {
   return waitFor(
     'the measured difference',
-    () => (panel.stats && matches(panel.stats) ? panel.stats : undefined),
+    () => {
+      assert.equal(panel.lastError, undefined, 'the image view reported an error');
+      return panel.stats && matches(panel.stats) ? panel.stats : undefined;
+    },
     15000,
   );
 }

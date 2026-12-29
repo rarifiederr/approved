@@ -5,4 +5,4 @@ coverage/
 .vscode-test/
 *.vsix
 sample-workspace/.scratch/
-screenshots/
+/screenshots/
