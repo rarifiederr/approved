@@ -62,7 +62,7 @@ export async function exists(uri: vscode.Uri): Promise<boolean> {
 
 /** Polls `check` until it returns something truthy, or fails after `timeoutMs`. */
 export async function waitFor<T>(
-  description: string,
+  description: string | (() => string),
   check: () => T | Promise<T>,
   timeoutMs = 10000,
 ): Promise<NonNullable<T>> {
@@ -73,7 +73,9 @@ export async function waitFor<T>(
       return value;
     }
     if (Date.now() > end) {
-      assert.fail(`Timed out waiting for ${description}`);
+      assert.fail(
+        `Timed out waiting for ${typeof description === 'string' ? description : description()}`,
+      );
     }
     await new Promise((resolve) => setTimeout(resolve, 50));
   }

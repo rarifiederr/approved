@@ -18,10 +18,15 @@ import {
 
 /** Waits for the diff of `name` to be the active editor. */
 async function waitForDiffOf(name: string): Promise<void> {
-  await waitFor(`the diff of ${name}`, async () => {
-    const input = await waitForDiffTab();
-    return nameOf(input.modified) === name;
-  });
+  let shown = 'no diff';
+  await waitFor(
+    () => `the diff of ${name} (showing ${shown})`,
+    async () => {
+      const input = await waitForDiffTab();
+      shown = nameOf(input.modified);
+      return shown === name;
+    },
+  );
 }
 
 describe('Review mode', () => {

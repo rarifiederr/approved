@@ -240,15 +240,14 @@ export class PendingIndex implements vscode.Disposable, PairSource {
           this.add(uri);
           this.schedule(false);
         }),
-        received.onDidDelete((uri) => {
-          this.remove(uri);
-          this.schedule(false);
-        }),
+        received.onDidDelete((uri) => void this.removeIfGone(uri)),
         logs.onDidCreate((uri) => void this.readLog(uri, true)),
         logs.onDidChange((uri) => void this.readLog(uri, true)),
-        logs.onDidDelete((uri) => {
-          this.dropLog(uri);
-          this.schedule(false);
+        logs.onDidDelete(async (uri) => {
+          if (!(await exists(uri)) && !this.disposed) {
+            this.dropLog(uri);
+            this.schedule(false);
+          }
         }),
       );
     }
@@ -275,6 +274,17 @@ export class PendingIndex implements vscode.Disposable, PairSource {
     const logged = this.logged.get(key);
     if (logged) {
       logged.exists = false;
+    }
+  }
+
+  /**
+   * Watcher events can arrive late, after a test run has written the file again, so check that a
+   * deleted file is really gone before dropping it.
+   */
+  private async removeIfGone(uri: vscode.Uri): Promise<void> {
+    if (!(await exists(uri)) && !this.disposed) {
+      this.remove(uri);
+      this.schedule(false);
     }
   }
 
