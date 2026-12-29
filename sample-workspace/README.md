@@ -10,7 +10,10 @@ ones Approval Tests writes. The integration tests use it too, so change it with 
 | `text/Greeter.greets.approved.txt` | A passing test: approved file only. |
 | `new-test/NewFeature.works.received.txt` | A new test with no approved file yet. |
 | `screenshots/LoginPage.renders.*` | Screenshots where the button moved down one pixel. |
+| `screenshots/Dashboard.loads.*` | Screenshots of different heights: a bar grew and a table row was added. |
 | `.approval_tests_temp/.failed_comparison.log` | The received → approved list some ports write. |
+
+The integration tests write throwaway files to `.scratch/`, which git ignores.
 
 In a real project, received files are usually kept out of source control. They are committed
 here on purpose.

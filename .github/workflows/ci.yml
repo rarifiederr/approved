@@ -5,6 +5,11 @@ on:
     branches: [master]
   pull_request:
   workflow_dispatch:
+    inputs:
+      screenshots_folder:
+        description: Also save the screenshots on the screenshots branch, in this folder (for example pr-27)
+        required: false
+        default: ''
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -77,6 +82,81 @@ jobs:
         with:
           name: approved-vsix
           path: '*.vsix'
+
+  screenshots:
+    name: Screenshots
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - name: Install screenshot tools
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends xdotool imagemagick
+
+      - name: Build
+        run: npm run build
+
+      - name: Cache VS Code for integration tests
+        uses: actions/cache@v6
+        with:
+          path: .vscode-test
+          key: vscode-test-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+
+      - name: Take screenshots
+        run: xvfb-run -a -s "-screen 0 1400x860x24" npm run test:screenshots
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: screenshots
+          path: screenshots/
+          if-no-files-found: warn
+
+  # Pull request descriptions link to the pictures on the screenshots branch. Runs only when a run
+  # started by hand from the Actions tab names a folder.
+  publish-screenshots:
+    name: Save screenshots on a branch
+    needs: screenshots
+    if: inputs.screenshots_folder != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: screenshots
+          path: screenshots
+
+      - name: Commit them to the screenshots branch
+        env:
+          FOLDER: ${{ inputs.screenshots_folder }}
+        run: |
+          case "$FOLDER" in
+            '' | *[!A-Za-z0-9._-]* | .*) echo "Invalid folder name: $FOLDER"; exit 1 ;;
+          esac
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          branch_dir="$(mktemp -d)"
+          if git ls-remote --exit-code --heads origin screenshots > /dev/null; then
+            git fetch --depth 1 origin screenshots
+            git worktree add -B screenshots "$branch_dir" FETCH_HEAD
+          else
+            git worktree add --orphan -b screenshots "$branch_dir"
+          fi
+          mkdir -p "$branch_dir/$FOLDER"
+          cp screenshots/*.png "$branch_dir/$FOLDER/"
+          cd "$branch_dir"
+          git add -A
+          git commit -m "Screenshots for $FOLDER from ${GITHUB_SHA::7}"
+          git push origin screenshots
 
   devcontainer:
     name: Dev container

@@ -1,7 +1,11 @@
 {
   "all": true,
   "src": ["src"],
-  "include": ["out/src/naming/**/*.js"],
+  "include": [
+    "out/src/naming/**/*.js",
+    "out/src/imageCompare/diff.js",
+    "out/src/imageCompare/imageTypes.js"
+  ],
   "reporter": ["text", "lcov"],
   "check-coverage": true,
   "branches": 100,

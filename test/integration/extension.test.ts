@@ -36,9 +36,10 @@ describe('Approved extension', () => {
 
   it('pairs every received file in the sample workspace', async () => {
     const api = await activeApi();
-    const received = await vscode.workspace.findFiles('**/*.received.*');
+    const received = await vscode.workspace.findFiles('**/*.received.*', '**/.scratch/**');
     assert.deepEqual(received.map(relative).sort(), [
       'new-test/NewFeature.works.received.txt',
+      'screenshots/Dashboard.loads.received.png',
       'screenshots/LoginPage.renders.received.png',
       'text/Calculator.adds.received.txt',
       'text/Report.render.received.html',

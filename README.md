@@ -5,9 +5,42 @@ results fast. When a test fails, Approval Tests writes a `*.received.*` file nex
 `*.approved.*` file. Approved lets you right-click the received file to compare it with the approved
 file (a text diff, or an image compare for screenshots), then approve or reject it.
 
-> **Status:** early development. This first version sets up the project and the logic that pairs
-> received and approved files. The commands come next; see the
-> [roadmap](https://github.com/rarifiederr/approved/issues/1).
+> **Status:** early development. Compare, Approve and Reject work; the Approvals view and bulk
+> actions come next. See the [roadmap](https://github.com/rarifiederr/approved/issues/1).
+
+## Using it
+
+Right-click a `*.received.*` file in the Explorer or on its editor tab:
+
+| Command                       | What it does                                                                                      |
+| ----------------------------- | ------------------------------------------------------------------------------------------------- |
+| **Compare with Approved**     | Opens a diff, approved on the left and received on the right. Screenshots open the image compare. |
+| **Approve**                   | Moves the received file over the approved file. Works on a multi-file selection.                  |
+| **Reject (Discard Received)** | Moves the received file to the trash and keeps the approved file.                                 |
+
+On an approved file that has a received file next to it, **Compare with Received** opens the same
+compare. A brand new test with no approved file yet is compared against an empty document.
+
+While a compare is open, the **✓ Approve** and **✗ Reject** buttons in the editor title bar, or
+`Alt+A` and `Alt+R`, decide it without going back to the Explorer. Those keys do nothing anywhere
+else.
+
+### Image compare
+
+Screenshots (`.png`, `.jpg`, `.jpeg`, `.gif`, `.bmp`, `.webp`, `.svg`) open in a view with four
+modes; the last one used is remembered.
+
+| Mode         | Key | What it shows                                                                        |
+| ------------ | --- | ------------------------------------------------------------------------------------ |
+| Side by side | `1` | Both images with zoom and scrolling kept in step                                     |
+| Difference   | `2` | Changed pixels in magenta over a faded approved image, with a count and a percentage |
+| Swipe        | `3` | The images on top of each other with a divider to drag                               |
+| Onion skin   | `4` | The received image faded over the approved one                                       |
+
+`+`, `-` and `0` zoom in, zoom out and fit to the window. The header shows each image's size and
+flags a change of dimensions; pixels outside the overlapping area show in amber. A tolerance slider
+in Difference mode ignores small color changes such as anti-aliasing noise. The view reloads when
+a test run rewrites either file.
 
 ## How files are paired
 
@@ -65,6 +98,7 @@ On Linux without a display, the integration tests run under `xvfb-run` when it i
 | `npm test`                 | Builds, then runs the unit and integration tests                |
 | `npm run test:unit`        | Unit tests with coverage (100% required for `src/naming`)       |
 | `npm run test:integration` | Integration tests inside VS Code, against `sample-workspace`    |
+| `npm run test:screenshots` | Screenshots of the commands into `screenshots/` (Linux, Xvfb)   |
 | `npm run package`          | Packages a `.vsix`                                              |
 
 ### Layout
@@ -75,8 +109,10 @@ On Linux without a display, the integration tests run under `xvfb-run` when it i
 | `src/commands/`     | Compare, Approve and Reject commands                    |
 | `src/views/`        | The Approvals view and the status bar item              |
 | `src/imageCompare/` | The webview that compares screenshots                   |
+| `media/`            | Styles for the image compare webview                    |
 | `test/unit/`        | Mocha unit tests for pure modules                       |
 | `test/integration/` | Tests that run inside VS Code with `@vscode/test-cli`   |
+| `test/screenshots/` | Takes the screenshots used in pull requests             |
 | `sample-workspace/` | Approval Tests style files for F5 and integration tests |
 
 ## License
