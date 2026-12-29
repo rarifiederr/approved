@@ -86,9 +86,6 @@ jobs:
   screenshots:
     name: Screenshots
     runs-on: ubuntu-latest
-    permissions:
-      # Only used when a run started by hand asks to save the screenshots on a branch.
-      contents: ${{ inputs.screenshots_folder != '' && 'write' || 'read' }}
     steps:
       - uses: actions/checkout@v7
 
@@ -121,9 +118,24 @@ jobs:
           path: screenshots/
           if-no-files-found: warn
 
-      # Pull request descriptions link to the pictures on the screenshots branch.
-      - name: Save them on the screenshots branch
-        if: inputs.screenshots_folder != ''
+  # Pull request descriptions link to the pictures on the screenshots branch. Runs only when a run
+  # started by hand from the Actions tab names a folder.
+  publish-screenshots:
+    name: Save screenshots on a branch
+    needs: screenshots
+    if: inputs.screenshots_folder != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: screenshots
+          path: screenshots
+
+      - name: Commit them to the screenshots branch
         env:
           FOLDER: ${{ inputs.screenshots_folder }}
         run: |
