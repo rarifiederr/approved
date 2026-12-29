@@ -5,6 +5,11 @@ on:
     branches: [master]
   pull_request:
   workflow_dispatch:
+    inputs:
+      screenshots_folder:
+        description: Also save the screenshots on the screenshots branch, in this folder (for example pr-27)
+        required: false
+        default: ''
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -81,6 +86,9 @@ jobs:
   screenshots:
     name: Screenshots
     runs-on: ubuntu-latest
+    permissions:
+      # Only used when a run started by hand asks to save the screenshots on a branch.
+      contents: ${{ inputs.screenshots_folder != '' && 'write' || 'read' }}
     steps:
       - uses: actions/checkout@v7
 
@@ -112,6 +120,31 @@ jobs:
           name: screenshots
           path: screenshots/
           if-no-files-found: warn
+
+      # Pull request descriptions link to the pictures on the screenshots branch.
+      - name: Save them on the screenshots branch
+        if: inputs.screenshots_folder != ''
+        env:
+          FOLDER: ${{ inputs.screenshots_folder }}
+        run: |
+          case "$FOLDER" in
+            '' | *[!A-Za-z0-9._-]* | .*) echo "Invalid folder name: $FOLDER"; exit 1 ;;
+          esac
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          branch_dir="$(mktemp -d)"
+          if git ls-remote --exit-code --heads origin screenshots > /dev/null; then
+            git fetch --depth 1 origin screenshots
+            git worktree add -B screenshots "$branch_dir" FETCH_HEAD
+          else
+            git worktree add --orphan -b screenshots "$branch_dir"
+          fi
+          mkdir -p "$branch_dir/$FOLDER"
+          cp screenshots/*.png "$branch_dir/$FOLDER/"
+          cd "$branch_dir"
+          git add -A
+          git commit -m "Screenshots for $FOLDER from ${GITHUB_SHA::7}"
+          git push origin screenshots
 
   devcontainer:
     name: Dev container
