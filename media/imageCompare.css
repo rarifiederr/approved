@@ -193,9 +193,9 @@ button.secondary:hover:not(:disabled) {
   cursor: grabbing;
 }
 
-/* margin: auto centres the image when it is smaller than the pane and keeps it scrollable when larger. */
+/* Centred across, top-aligned so both sides line up, and still scrollable when larger than the pane. */
 .content {
-  margin: auto;
+  margin: 0 auto auto;
   padding: 12px;
   flex: none;
 }

@@ -33,6 +33,5 @@ describe('Pending received files', () => {
       'the approved file to leave the list',
       () => !has(api.pending.files, 'Tracked.file.received.txt'),
     );
-    await writeFile(scratch('unused.txt'), '');
   });
 });

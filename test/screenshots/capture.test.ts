@@ -18,6 +18,8 @@ import {
 } from '../integration/helpers';
 
 const WIDTH = 1400;
+/** Where Dashboard.loads.received.png sits in the Explorer once revealed. */
+const EXPLORER_ROW = { x: 200, y: 194 };
 const HEIGHT = 860;
 const OUT = process.env['SCREENSHOT_DIR'] ?? resolve(__dirname, '..', '..', '..', 'screenshots');
 
@@ -60,6 +62,7 @@ describe('Screenshots', function () {
     run('xdotool', ['windowfocus', '--sync', windowId]);
     await closeAllEditors();
     await vscode.commands.executeCommand('workbench.action.closePanel');
+    await vscode.commands.executeCommand('workbench.action.closeAuxiliaryBar');
     await pause(1500);
   });
 
@@ -67,8 +70,9 @@ describe('Screenshots', function () {
     const received = sample('screenshots/Dashboard.loads.received.png');
     await vscode.commands.executeCommand('revealInExplorer', received);
     await settle();
-    run('xdotool', ['windowfocus', '--sync', windowId]);
-    run('xdotool', ['key', 'shift+F10']);
+    // Right-click the selected row. With the side bar at its default width, revealing this file
+    // puts it on the fifth row of the tree.
+    run('xdotool', ['mousemove', String(EXPLORER_ROW.x), String(EXPLORER_ROW.y), 'click', '3']);
     await pause(1200);
     capture('context-menu');
     run('xdotool', ['key', 'Escape']);
