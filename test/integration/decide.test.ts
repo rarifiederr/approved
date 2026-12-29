@@ -12,6 +12,7 @@ import {
   sample,
   scratch,
   waitFor,
+  trashWorks,
   waitForDiffTab,
   writeFile,
 } from './helpers';
@@ -141,19 +142,6 @@ describe('Approve', () => {
     assert.equal(api.images.panelFor(received), undefined);
   });
 });
-
-/** Some systems have no trash, such as a dev container's mounted folder. */
-async function trashWorks(): Promise<boolean> {
-  await resetScratch();
-  const probe = scratch('trash-probe.txt');
-  await writeFile(probe, 'probe');
-  try {
-    await vscode.workspace.fs.delete(probe, { useTrash: true });
-    return true;
-  } catch {
-    return false;
-  }
-}
 
 describe('Reject', () => {
   before(async function () {

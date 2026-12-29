@@ -1,6 +1,6 @@
 import * as vscode from 'vscode';
 import { exists, fileName, sameUri, type UriPair } from '../pairs';
-import { imageMimeType } from './imageTypes';
+import { mimeTypeFor } from './imageTypes';
 import {
   DEFAULT_IMAGE_COMPARE_MODE,
   isImageCompareMode,
@@ -273,7 +273,7 @@ async function readImage(uri: vscode.Uri): Promise<ImageFile | null> {
   const bytes = await vscode.workspace.fs.readFile(uri);
   return {
     name: fileName(uri),
-    mime: imageMimeType(uri.path) ?? 'application/octet-stream',
+    mime: mimeTypeFor(uri.path),
     size: bytes.byteLength,
     // Node's readFile can hand back a view into a shared buffer, which does not survive postMessage.
     base64: Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString('base64'),

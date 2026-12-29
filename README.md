@@ -5,8 +5,9 @@ results fast. When a test fails, Approval Tests writes a `*.received.*` file nex
 `*.approved.*` file. Approved lets you right-click the received file to compare it with the approved
 file (a text diff, or an image compare for screenshots), then approve or reject it.
 
-> **Status:** early development. Compare, Approve and Reject work; the Approvals view and bulk
-> actions come next. See the [roadmap](https://github.com/rarifiederr/approved/issues/1).
+> **Status:** early development. Compare, Approve, Reject, the Approvals view, bulk actions and
+> review mode work; the Marketplace release comes next. See the
+> [roadmap](https://github.com/rarifiederr/approved/issues/1).
 
 ## Using it
 
@@ -24,6 +25,38 @@ compare. A brand new test with no approved file yet is compared against an empty
 While a compare is open, the **✓ Approve** and **✗ Reject** buttons in the editor title bar, or
 `Alt+A` and `Alt+R`, decide it without going back to the Explorer. Those keys do nothing anywhere
 else.
+
+### Reviewing a test run
+
+The **Approvals** view in the Explorer lists every received file waiting for a decision, grouped by
+folder. Click a file to compare it, or use the buttons on its row. Files with no approved file yet
+are marked "new". The status bar shows how many files are waiting.
+
+| Command                           | What it does                                                                          |
+| --------------------------------- | ------------------------------------------------------------------------------------- |
+| **Review Received Files**         | Opens the first pending pair. Approve, Reject or Skip moves straight to the next one. |
+| **Skip** (`Alt+S`)                | Leaves the pair as it is and moves on. Only during a review.                          |
+| **Next / Previous Received File** | Moves through the pending files without deciding.                                     |
+| **Approve All / Reject All**      | Every pending file, or one folder from the Explorer or the Approvals view.            |
+
+A review ends with a summary of how many files were approved, rejected and skipped. When a test run
+writes new received files, one notification offers to start a review.
+
+Approval Tests for Java, Python, Go and Node also write
+`.approval_tests_temp/.failed_comparison.log`. When it is there, Approved pairs files the way the
+log says, which matters for custom namers, and offers to add the folder to `.gitignore`.
+
+### Settings
+
+| Setting                    | Default                         | What it does                                                       |
+| -------------------------- | ------------------------------- | ------------------------------------------------------------------ |
+| `approved.exclude`         | `node_modules`, `bin`, `obj`, … | Globs skipped when looking for received files                      |
+| `approved.approveAction`   | `move`                          | `move` the received file over the approved one, or `copy` it       |
+| `approved.confirmBulk`     | `true`                          | Ask before Approve All and Reject All                              |
+| `approved.confirmSingle`   | `false`                         | Ask before approving or rejecting one file                         |
+| `approved.fileTokens`      | `received` / `approved`         | The words that tell the two files apart                            |
+| `approved.imageExtensions` | `png`, `jpg`, `svg`, …          | Files that open in the image compare                               |
+| `approved.onNewReceived`   | `notify`                        | `notify`, `openDiff` (open the compare) or `none` after a test run |
 
 ### Image compare
 

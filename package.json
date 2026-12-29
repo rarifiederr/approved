@@ -2,7 +2,7 @@
   "name": "approved",
   "displayName": "Approved",
   "description": "Compare, approve and reject Approval Tests received files, including screenshots.",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "publisher": "rarifiederr",
   "license": "GPL-3.0-or-later",
   "repository": {
@@ -57,13 +57,61 @@
         "title": "Reject (Discard Received)",
         "category": "Approved",
         "icon": "$(discard)"
+      },
+      {
+        "command": "approved.approveAll",
+        "title": "Approve All Received Files",
+        "category": "Approved",
+        "icon": "$(check-all)"
+      },
+      {
+        "command": "approved.rejectAll",
+        "title": "Reject All Received Files",
+        "category": "Approved",
+        "icon": "$(close-all)"
+      },
+      {
+        "command": "approved.review",
+        "title": "Review Received Files",
+        "category": "Approved",
+        "icon": "$(play)"
+      },
+      {
+        "command": "approved.skip",
+        "title": "Skip",
+        "category": "Approved",
+        "icon": "$(debug-step-over)"
+      },
+      {
+        "command": "approved.next",
+        "title": "Next Received File",
+        "category": "Approved",
+        "icon": "$(arrow-down)"
+      },
+      {
+        "command": "approved.previous",
+        "title": "Previous Received File",
+        "category": "Approved",
+        "icon": "$(arrow-up)"
+      },
+      {
+        "command": "approved.stopReview",
+        "title": "Stop Review",
+        "category": "Approved",
+        "icon": "$(debug-stop)"
+      },
+      {
+        "command": "approved.refresh",
+        "title": "Refresh",
+        "category": "Approved",
+        "icon": "$(refresh)"
       }
     ],
     "menus": {
       "explorer/context": [
         {
           "command": "approved.compare",
-          "when": "resourceScheme != git && resourceFilename =~ /\\.received\\./",
+          "when": "resourceScheme != git && (resourceFilename =~ /\\.received\\./ || resource in approved.receivedFiles)",
           "group": "3_compare@10"
         },
         {
@@ -73,19 +121,29 @@
         },
         {
           "command": "approved.approve",
-          "when": "resourceScheme != git && resourceFilename =~ /\\.received\\./",
+          "when": "resourceScheme != git && (resourceFilename =~ /\\.received\\./ || resource in approved.receivedFiles)",
           "group": "3_compare@11"
         },
         {
           "command": "approved.reject",
-          "when": "resourceScheme != git && resourceFilename =~ /\\.received\\./",
+          "when": "resourceScheme != git && (resourceFilename =~ /\\.received\\./ || resource in approved.receivedFiles)",
           "group": "3_compare@12"
+        },
+        {
+          "command": "approved.approveAll",
+          "when": "approved.active && explorerResourceIsFolder",
+          "group": "7_approved@1"
+        },
+        {
+          "command": "approved.rejectAll",
+          "when": "approved.active && explorerResourceIsFolder",
+          "group": "7_approved@2"
         }
       ],
       "editor/title/context": [
         {
           "command": "approved.compare",
-          "when": "resourceScheme != git && resourceFilename =~ /\\.received\\./ && !isInDiffEditor",
+          "when": "resourceScheme != git && (resourceFilename =~ /\\.received\\./ || resource in approved.receivedFiles) && !isInDiffEditor",
           "group": "3_compare@10"
         },
         {
@@ -95,12 +153,12 @@
         },
         {
           "command": "approved.approve",
-          "when": "resourceScheme != git && resourceFilename =~ /\\.received\\./",
+          "when": "resourceScheme != git && (resourceFilename =~ /\\.received\\./ || resource in approved.receivedFiles)",
           "group": "3_compare@11"
         },
         {
           "command": "approved.reject",
-          "when": "resourceScheme != git && resourceFilename =~ /\\.received\\./",
+          "when": "resourceScheme != git && (resourceFilename =~ /\\.received\\./ || resource in approved.receivedFiles)",
           "group": "3_compare@12"
         }
       ],
@@ -114,12 +172,22 @@
           "command": "approved.reject",
           "when": "approved.activeEditorIsApprovalDiff || activeWebviewPanelId == 'approved.imageCompare'",
           "group": "navigation@2"
+        },
+        {
+          "command": "approved.skip",
+          "when": "approved.reviewing && (approved.activeEditorIsApprovalDiff || activeWebviewPanelId == 'approved.imageCompare')",
+          "group": "navigation@3"
+        },
+        {
+          "command": "approved.stopReview",
+          "when": "approved.reviewing && (approved.activeEditorIsApprovalDiff || activeWebviewPanelId == 'approved.imageCompare')",
+          "group": "approved@1"
         }
       ],
       "commandPalette": [
         {
           "command": "approved.compare",
-          "when": "resourceFilename =~ /\\.(received|approved)\\./ || approved.activeEditorIsApprovalDiff || activeWebviewPanelId == 'approved.imageCompare'"
+          "when": "resourceFilename =~ /\\.(received|approved)\\./ || resource in approved.receivedFiles || approved.activeEditorIsApprovalDiff || activeWebviewPanelId == 'approved.imageCompare'"
         },
         {
           "command": "approved.compareWithReceived",
@@ -127,11 +195,137 @@
         },
         {
           "command": "approved.approve",
-          "when": "resourceFilename =~ /\\.(received|approved)\\./ || approved.activeEditorIsApprovalDiff || activeWebviewPanelId == 'approved.imageCompare'"
+          "when": "resourceFilename =~ /\\.(received|approved)\\./ || resource in approved.receivedFiles || approved.activeEditorIsApprovalDiff || activeWebviewPanelId == 'approved.imageCompare'"
         },
         {
           "command": "approved.reject",
-          "when": "resourceFilename =~ /\\.(received|approved)\\./ || approved.activeEditorIsApprovalDiff || activeWebviewPanelId == 'approved.imageCompare'"
+          "when": "resourceFilename =~ /\\.(received|approved)\\./ || resource in approved.receivedFiles || approved.activeEditorIsApprovalDiff || activeWebviewPanelId == 'approved.imageCompare'"
+        },
+        {
+          "command": "approved.approveAll",
+          "when": "approved.active"
+        },
+        {
+          "command": "approved.rejectAll",
+          "when": "approved.active"
+        },
+        {
+          "command": "approved.review",
+          "when": "approved.active"
+        },
+        {
+          "command": "approved.next",
+          "when": "approved.active"
+        },
+        {
+          "command": "approved.previous",
+          "when": "approved.active"
+        },
+        {
+          "command": "approved.skip",
+          "when": "approved.reviewing"
+        },
+        {
+          "command": "approved.stopReview",
+          "when": "approved.reviewing"
+        },
+        {
+          "command": "approved.refresh",
+          "when": "approved.active"
+        }
+      ],
+      "view/title": [
+        {
+          "command": "approved.review",
+          "when": "view == approved.approvals && !approved.reviewing",
+          "group": "navigation@1"
+        },
+        {
+          "command": "approved.stopReview",
+          "when": "view == approved.approvals && approved.reviewing",
+          "group": "navigation@1"
+        },
+        {
+          "command": "approved.approveAll",
+          "when": "view == approved.approvals",
+          "group": "navigation@2"
+        },
+        {
+          "command": "approved.rejectAll",
+          "when": "view == approved.approvals",
+          "group": "navigation@3"
+        },
+        {
+          "command": "approved.refresh",
+          "when": "view == approved.approvals",
+          "group": "navigation@4"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "approved.review",
+          "when": "view == approved.approvals && viewItem == approved.folder",
+          "group": "inline@0"
+        },
+        {
+          "command": "approved.compare",
+          "when": "view == approved.approvals && viewItem == approved.file",
+          "group": "inline@1"
+        },
+        {
+          "command": "approved.approve",
+          "when": "view == approved.approvals && viewItem == approved.file",
+          "group": "inline@2"
+        },
+        {
+          "command": "approved.reject",
+          "when": "view == approved.approvals && viewItem == approved.file",
+          "group": "inline@3"
+        },
+        {
+          "command": "approved.compare",
+          "when": "view == approved.approvals && viewItem == approved.file",
+          "group": "1_decide@1"
+        },
+        {
+          "command": "approved.approve",
+          "when": "view == approved.approvals && viewItem == approved.file",
+          "group": "1_decide@2"
+        },
+        {
+          "command": "approved.reject",
+          "when": "view == approved.approvals && viewItem == approved.file",
+          "group": "1_decide@3"
+        },
+        {
+          "command": "approved.approveAll",
+          "when": "view == approved.approvals && viewItem == approved.folder",
+          "group": "inline@1"
+        },
+        {
+          "command": "approved.rejectAll",
+          "when": "view == approved.approvals && viewItem == approved.folder",
+          "group": "inline@2"
+        },
+        {
+          "command": "approved.approveAll",
+          "when": "view == approved.approvals && viewItem == approved.folder",
+          "group": "1_decide@1"
+        },
+        {
+          "command": "approved.rejectAll",
+          "when": "view == approved.approvals && viewItem == approved.folder",
+          "group": "1_decide@2"
+        },
+        {
+          "command": "approved.review",
+          "when": "view == approved.approvals && viewItem == approved.folder",
+          "group": "0_review@1"
+        },
+        {
+          "command": "approved.review",
+          "when": "view == approved.approvals && viewItem == approved.file",
+          "group": "0_review@1"
         }
       ]
     },
@@ -145,8 +339,132 @@
         "command": "approved.reject",
         "key": "alt+r",
         "when": "(approved.activeEditorIsApprovalDiff && editorTextFocus || activeWebviewPanelId == 'approved.imageCompare') && !findInputFocussed"
+      },
+      {
+        "command": "approved.skip",
+        "key": "alt+s",
+        "when": "approved.reviewing && (approved.activeEditorIsApprovalDiff && editorTextFocus || activeWebviewPanelId == 'approved.imageCompare') && !findInputFocussed"
       }
-    ]
+    ],
+    "views": {
+      "explorer": [
+        {
+          "id": "approved.approvals",
+          "name": "Approvals",
+          "when": "approved.active",
+          "icon": "$(beaker)",
+          "contextualTitle": "Approved"
+        }
+      ]
+    },
+    "viewsWelcome": [
+      {
+        "view": "approved.approvals",
+        "contents": "No received files. Run your tests."
+      }
+    ],
+    "configuration": {
+      "title": "Approved",
+      "properties": {
+        "approved.exclude": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            "**/node_modules/**",
+            "**/bin/**",
+            "**/obj/**",
+            "**/build/**",
+            "**/target/**",
+            "**/.git/**"
+          ],
+          "scope": "resource",
+          "markdownDescription": "Globs, relative to the workspace folder, that are skipped when looking for received files."
+        },
+        "approved.approveAction": {
+          "type": "string",
+          "enum": [
+            "move",
+            "copy"
+          ],
+          "enumDescriptions": [
+            "Move the received file over the approved file, as Approval Tests' own approve script does.",
+            "Copy the received file over the approved file and keep the received file."
+          ],
+          "default": "move",
+          "scope": "resource",
+          "markdownDescription": "What **Approve** does with the received file."
+        },
+        "approved.confirmBulk": {
+          "type": "boolean",
+          "default": true,
+          "scope": "resource",
+          "markdownDescription": "Ask before **Approve All** and **Reject All**, listing the files."
+        },
+        "approved.confirmSingle": {
+          "type": "boolean",
+          "default": false,
+          "scope": "resource",
+          "markdownDescription": "Ask before approving or rejecting a single file."
+        },
+        "approved.fileTokens": {
+          "type": "object",
+          "properties": {
+            "received": {
+              "type": "string"
+            },
+            "approved": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "received",
+            "approved"
+          ],
+          "additionalProperties": false,
+          "default": {
+            "received": "received",
+            "approved": "approved"
+          },
+          "scope": "resource",
+          "markdownDescription": "The words that tell received and approved files apart, as in `Name.received.txt` and `Name.approved.txt`. No dots or slashes."
+        },
+        "approved.imageExtensions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            "png",
+            "jpg",
+            "jpeg",
+            "gif",
+            "bmp",
+            "webp",
+            "svg"
+          ],
+          "scope": "resource",
+          "markdownDescription": "File extensions that open in the image compare view instead of the text diff."
+        },
+        "approved.onNewReceived": {
+          "type": "string",
+          "enum": [
+            "notify",
+            "openDiff",
+            "none"
+          ],
+          "enumDescriptions": [
+            "Show one notification with a Review button.",
+            "Open the compare for the first new file, handy when tests run with a reporter that does nothing.",
+            "Do nothing; the status bar and the Approvals view still update."
+          ],
+          "default": "notify",
+          "scope": "window",
+          "markdownDescription": "What happens when a test run writes new received files."
+        }
+      }
+    }
   },
   "scripts": {
     "vscode:prepublish": "node esbuild.mjs --production",

@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
 import { MISSING_APPROVED_SCHEME } from '../compareTabs';
 import type { ImageCompareManager } from '../imageCompare/panel';
-import { classifyUri, exists, fileName, type UriPair } from '../pairs';
+import { resolvePair, exists, fileName, type UriPair } from '../pairs';
 import { targetUris } from './targets';
 
 /** Compare with Approved, and Compare with Received on an approved file. */
@@ -17,7 +17,7 @@ export async function compare(
     );
     return;
   }
-  const result = classifyUri(uri);
+  const result = resolvePair(uri);
   if (!result) {
     void vscode.window.showInformationMessage(
       `${fileName(uri)} is not a received or approved file.`,

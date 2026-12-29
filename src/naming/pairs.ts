@@ -92,7 +92,7 @@ export function counterpartOf(path: string, options: ClassifyOptions = {}): stri
   return result.side === 'received' ? result.pair.approved : result.pair.received;
 }
 
-function validateTokens(tokens: Tokens): void {
+export function validateTokens(tokens: Tokens): void {
   for (const token of [tokens.received, tokens.approved]) {
     if (token === '' || /[./\\]/.test(token)) {
       throw new Error(

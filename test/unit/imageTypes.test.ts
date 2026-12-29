@@ -4,6 +4,7 @@ import {
   imageMimeType,
   isImagePath,
   lastExtension,
+  mimeTypeFor,
 } from '../../src/imageCompare/imageTypes';
 
 describe('imageTypes', () => {
@@ -54,5 +55,19 @@ describe('imageTypes', () => {
     assert.equal(lastExtension('C:\\a.png\\file'), '');
     assert.equal(lastExtension('.hidden'), '');
     assert.equal(lastExtension('name.'), '');
+  });
+});
+
+describe('imageTypes with settings', () => {
+  it('opens only the configured extensions', () => {
+    assert.ok(isImagePath('/r/Shot.received.tiff', ['tiff']));
+    assert.equal(isImagePath('/r/Shot.received.png', ['tiff']), false);
+    assert.equal(isImagePath('/r/README', ['']), false);
+  });
+
+  it('guesses a MIME type for added extensions', () => {
+    assert.equal(mimeTypeFor('/r/Shot.received.png'), 'image/png');
+    assert.equal(mimeTypeFor('/r/Shot.received.avif'), 'image/avif');
+    assert.equal(mimeTypeFor('/r/Shot'), 'application/octet-stream');
   });
 });

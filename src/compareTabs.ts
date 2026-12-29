@@ -1,5 +1,5 @@
 import * as vscode from 'vscode';
-import { classifyUri, sameUri, type UriPair } from './pairs';
+import { resolvePair, sameUri, type UriPair } from './pairs';
 
 /** Scheme of the empty, read-only document shown on the left when there is no approved file yet. */
 export const MISSING_APPROVED_SCHEME = 'approved-missing';
@@ -19,7 +19,7 @@ export function approvalPairOfTab(tab: vscode.Tab | undefined): UriPair | undefi
     return undefined;
   }
   const { original, modified } = tab.input;
-  const result = classifyUri(modified);
+  const result = resolvePair(modified);
   if (result?.side !== 'received') {
     return undefined;
   }

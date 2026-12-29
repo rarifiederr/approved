@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+### 0.3.0: Review workflow
+
+- **Approvals** view in the Explorer: every pending received file, grouped by folder, with a badge
+  for the count, a "new" marker for tests with no approved file yet, and Compare, Approve and Reject
+  buttons on each file.
+- Status bar count (`3 received`) and one notification per test run when new received files appear
+  (`approved.onNewReceived` can open the compare instead, or stay quiet).
+- **Approve All** and **Reject All**, for the whole workspace or one folder, with a confirmation
+  that lists the files.
+- **Review Received Files** steps through the pending pairs: Approve, Reject or Skip (`Alt+S`) moves
+  on to the next one, and a summary shows at the end. **Next** and **Previous** move freely.
+- Uses Approval Tests' `.approval_tests_temp/.failed_comparison.log` for exact pairs, and offers to
+  add that folder to `.gitignore`.
+- Settings: `approved.exclude`, `approved.approveAction`, `approved.confirmBulk`,
+  `approved.confirmSingle`, `approved.fileTokens`, `approved.imageExtensions` and
+  `approved.onNewReceived`.
+
 ### 0.2.0: Compare and approve
 
 - **Compare with Approved** on a received file, from the Explorer, the editor tab or the Command

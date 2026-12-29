@@ -1,6 +1,6 @@
 /**
- * Takes the screenshots for pull requests and the README: the Explorer menu, the text compare and
- * each image compare mode. Runs only with `npm run test:screenshots`, on Linux under Xvfb, and
+ * Takes the screenshots for pull requests and the README: the Explorer menu, the text compare, each
+ * image compare mode, the Approvals view, review mode and the new-file notification. Runs only with `npm run test:screenshots`, on Linux under Xvfb, and
  * needs `xdotool` and ImageMagick's `import`. CI uploads the pictures as an artifact.
  */
 import * as assert from 'node:assert/strict';
@@ -12,12 +12,17 @@ import type { ImageCompareMode } from '../../src/imageCompare/protocol';
 import {
   activeApi,
   closeAllEditors,
+  createFiles,
+  removeScratch,
+  resetScratch,
   sample,
   waitFor,
   waitForDiffTab,
 } from '../integration/helpers';
 
 const WIDTH = 1400;
+/** The header of the Explorer's folder section, which collapses it to make room for Approvals. */
+const FOLDERS_HEADER = { x: 140, y: 81 };
 /** Where Dashboard.loads.received.png sits in the Explorer once revealed. */
 const EXPLORER_ROW = { x: 200, y: 194 };
 const HEIGHT = 860;
@@ -44,6 +49,8 @@ function capture(name: string): void {
 }
 
 async function settle(): Promise<void> {
+  // Park the pointer over the empty editor area so no hover tooltip shows.
+  run('xdotool', ['mousemove', '1000', '300']);
   await vscode.commands.executeCommand('notifications.clearAll');
   await pause(1200);
 }
@@ -118,5 +125,53 @@ describe('Screenshots', function () {
     await panel.setMode('side-by-side');
     await closeAllEditors();
     await vscode.commands.executeCommand('workbench.view.explorer');
+  });
+
+  it('Approvals view', async () => {
+    const api = await activeApi();
+    await api.pending.ready;
+    await vscode.commands.executeCommand('workbench.view.explorer');
+    await vscode.commands.executeCommand('workbench.files.action.collapseExplorerFolders');
+    // Collapse the folder tree so the Approvals view gets the height of the side bar.
+    run('xdotool', ['mousemove', String(FOLDERS_HEADER.x), String(FOLDERS_HEADER.y), 'click', '1']);
+    await vscode.commands.executeCommand('approved.approvals.focus');
+    await settle();
+    capture('approvals-view');
+  });
+
+  it('review mode', async () => {
+    const api = await activeApi();
+    await vscode.commands.executeCommand('approved.review', sample('text'));
+    await waitForDiffTab();
+    await waitFor('the review', () => api.statusBar.text?.includes('Reviewing'));
+    await settle();
+    capture('review-mode');
+    api.review.stop();
+    await closeAllEditors();
+  });
+
+  it('new received files notification', async () => {
+    const api = await activeApi();
+    await resetScratch();
+    await pause(1500);
+    await vscode.commands.executeCommand('notifications.clearAll');
+    const announced = new Promise<void>((resolve) => {
+      const listener = api.notifier.onDidAnnounce(() => {
+        listener.dispose();
+        resolve();
+      });
+    });
+    await createFiles({
+      'Orders.total.received.txt': '42',
+      'Orders.tax.received.txt': '4.2',
+      'Orders.list.received.json': '[]',
+    });
+    await announced;
+    run('xdotool', ['mousemove', '1000', '300']);
+    await pause(1200);
+    capture('new-files-notification');
+    await vscode.commands.executeCommand('notifications.clearAll');
+    await removeScratch();
+    run('xdotool', ['mousemove', String(FOLDERS_HEADER.x), String(FOLDERS_HEADER.y), 'click', '1']);
   });
 });

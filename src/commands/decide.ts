@@ -1,4 +1,5 @@
 import * as vscode from 'vscode';
+import { settingsFor } from '../config';
 import { closeDiffTabs } from '../compareTabs';
 import type { ImageCompareManager } from '../imageCompare/panel';
 import { exists, fileName, sameUri, type UriPair } from '../pairs';
@@ -6,16 +7,41 @@ import { targetPairs, targetUris } from './targets';
 
 /** How long the status bar message after an approval or a rejection stays up. */
 const STATUS_MESSAGE_MS = 5000;
+/** How many file names a confirmation lists before "and N more". */
+const CONFIRM_LIST_LENGTH = 10;
+
+export type Decision = 'approve' | 'reject';
 
 export interface DecisionResult {
   readonly done: UriPair[];
   readonly skipped: UriPair[];
   readonly failed: UriPair[];
+  /** True when the user said no to the confirmation, so nothing was changed. */
+  readonly cancelled?: boolean;
+}
+
+export interface DecisionEvent {
+  readonly decision: Decision;
+  readonly done: readonly UriPair[];
+}
+
+const decidedEmitter = new vscode.EventEmitter<DecisionEvent>();
+/** Fires after pairs are approved or rejected, from any command, button or key. */
+export const onDidDecide = decidedEmitter.event;
+
+export interface DecideOptions {
+  /**
+   * Which confirmation setting applies: `single` for one file (`approved.confirmSingle`), `bulk`
+   * for Approve All and Reject All (`approved.confirmBulk`), or `none`.
+   */
+  readonly confirm?: 'single' | 'bulk' | 'none';
+  /** Report the outcome in a notification as well as the status bar. */
+  readonly notify?: boolean;
 }
 
 /** Runs Approve or Reject on what the command was invoked on. */
 export async function decideTargets(
-  decision: 'approve' | 'reject',
+  decision: Decision,
   images: ImageCompareManager,
   arg?: unknown,
   args?: unknown,
@@ -31,27 +57,29 @@ export async function decideTargets(
     );
     return { done: [], skipped: [], failed: [] };
   }
-  return decide(decision, pairs, images);
+  return decide(decision, pairs, images, { confirm: pairs.length === 1 ? 'single' : 'none' });
 }
 
 /** Approves or rejects each pair and reports the outcome. */
 export async function decide(
-  decision: 'approve' | 'reject',
+  decision: Decision,
   pairs: readonly UriPair[],
   images: ImageCompareManager,
+  options: DecideOptions = {},
 ): Promise<DecisionResult> {
-  const done: UriPair[] = [];
+  const present: UriPair[] = [];
   const skipped: UriPair[] = [];
-  const failed: UriPair[] = [];
   for (const pair of pairs) {
-    if (!(await exists(pair.received))) {
-      skipped.push(pair);
-      continue;
-    }
-    const ok =
-      decision === 'approve' ? await approvePair(pair, images) : await rejectPair(pair, images);
-    (ok ? done : failed).push(pair);
+    ((await exists(pair.received)) ? present : skipped).push(pair);
   }
+  if (present.length > 0 && !(await confirm(decision, present, options.confirm ?? 'none'))) {
+    return { done: [], skipped, failed: [], cancelled: true };
+  }
+
+  const { done, failed } =
+    decision === 'approve'
+      ? await approvePairs(present, images)
+      : await rejectPairs(present, images);
 
   if (skipped.length > 0 && done.length === 0 && failed.length === 0) {
     const [first] = skipped;
@@ -71,11 +99,53 @@ export async function decide(
   }
   if (done.length > 0) {
     vscode.window.setStatusBarMessage(statusMessage(decision, done), STATUS_MESSAGE_MS);
+    if (options.notify) {
+      void vscode.window.showInformationMessage(
+        `${decision === 'approve' ? 'Approved' : 'Rejected'} ${countText(done.length)}.`,
+      );
+    }
+    decidedEmitter.fire({ decision, done });
   }
   return { done, skipped, failed };
 }
 
-function statusMessage(decision: 'approve' | 'reject', done: readonly UriPair[]): string {
+async function confirm(
+  decision: Decision,
+  pairs: readonly UriPair[],
+  kind: 'single' | 'bulk' | 'none',
+): Promise<boolean> {
+  const [first] = pairs;
+  if (kind === 'none' || !first) {
+    return true;
+  }
+  const settings = settingsFor(first.received);
+  if (kind === 'single' ? !settings.confirmSingle : !settings.confirmBulk) {
+    return true;
+  }
+  const verb = decision === 'approve' ? 'Approve' : 'Reject';
+  const shown = pairs.slice(0, CONFIRM_LIST_LENGTH).map((p) => fileName(p.received));
+  const more = pairs.length - shown.length;
+  const detail =
+    shown.join('\n') +
+    (more > 0 ? `\nand ${String(more)} more` : '') +
+    (decision === 'approve'
+      ? settings.approveAction === 'copy'
+        ? '\n\nEach received file is copied over its approved file.'
+        : '\n\nEach received file replaces its approved file.'
+      : '\n\nThe received files go to the trash.');
+  const message =
+    pairs.length === 1
+      ? `${verb} ${fileName(first.received)}?`
+      : `${verb} ${countText(pairs.length)}?`;
+  const choice = await vscode.window.showWarningMessage(message, { modal: true, detail }, verb);
+  return choice === verb;
+}
+
+function countText(count: number): string {
+  return count === 1 ? '1 file' : `${String(count)} files`;
+}
+
+function statusMessage(decision: Decision, done: readonly UriPair[]): string {
   const [first] = done;
   if (done.length === 1 && first) {
     return decision === 'approve'
@@ -87,56 +157,130 @@ function statusMessage(decision: 'approve' | 'reject', done: readonly UriPair[])
     : `$(discard) Rejected ${String(done.length)} files`;
 }
 
-/**
- * Moves the received file over the approved file, as Approval Tests' own approve script does.
- * The move goes through a workspace edit, so it can be undone and other extensions see it.
- */
-async function approvePair(pair: UriPair, images: ImageCompareManager): Promise<boolean> {
-  // Approve what is on screen: unsaved edits to the received file are part of it.
-  const dirty = vscode.workspace.textDocuments.find(
-    (doc) => doc.isDirty && sameUri(doc.uri, pair.received),
-  );
-  if (dirty && !(await dirty.save())) {
-    return false;
-  }
-  images.close(pair);
-  await closeDiffTabs(pair);
-  const edit = new vscode.WorkspaceEdit();
-  edit.renameFile(pair.received, pair.approved, { overwrite: true });
-  return vscode.workspace.applyEdit(edit);
+interface Outcome {
+  readonly done: UriPair[];
+  readonly failed: UriPair[];
 }
 
-/** Moves the received file to the trash, so a mistake can be undone from there. */
-async function rejectPair(pair: UriPair, images: ImageCompareManager): Promise<boolean> {
-  images.close(pair);
-  try {
-    await vscode.workspace.fs.delete(pair.received, { useTrash: true });
-  } catch (error) {
-    if (!(await offerPermanentDelete(pair, error))) {
-      return false;
+/**
+ * Moves each received file over its approved file, as Approval Tests' own approve script does, or
+ * copies it with `approved.approveAction` set to `copy`. All the changes go through one workspace
+ * edit, so they can be undone together and other extensions see them.
+ */
+async function approvePairs(
+  pairs: readonly UriPair[],
+  images: ImageCompareManager,
+): Promise<Outcome> {
+  const ready: UriPair[] = [];
+  const failed: UriPair[] = [];
+  for (const pair of pairs) {
+    // Approve what is on screen: unsaved edits to the received file are part of it.
+    const dirty = vscode.workspace.textDocuments.find(
+      (doc) => doc.isDirty && sameUri(doc.uri, pair.received),
+    );
+    if (dirty && !(await dirty.save())) {
+      failed.push(pair);
+      continue;
+    }
+    images.close(pair);
+    await closeDiffTabs(pair);
+    ready.push(pair);
+  }
+  if (ready.length === 0) {
+    return { done: [], failed };
+  }
+
+  const edit = new vscode.WorkspaceEdit();
+  for (const pair of ready) {
+    await addApproval(edit, pair);
+  }
+  if (await vscode.workspace.applyEdit(edit)) {
+    return { done: ready, failed };
+  }
+
+  // Something in the edit failed. Work out which, and try the rest one at a time.
+  const done: UriPair[] = [];
+  for (const pair of ready) {
+    const moved = settingsFor(pair.received).approveAction === 'move';
+    if (moved && !(await exists(pair.received)) && (await exists(pair.approved))) {
+      done.push(pair);
+      continue;
+    }
+    const single = new vscode.WorkspaceEdit();
+    await addApproval(single, pair);
+    ((await vscode.workspace.applyEdit(single)) ? done : failed).push(pair);
+  }
+  return { done, failed };
+}
+
+async function addApproval(edit: vscode.WorkspaceEdit, pair: UriPair): Promise<void> {
+  if (settingsFor(pair.received).approveAction === 'copy') {
+    const contents = await vscode.workspace.fs.readFile(pair.received);
+    edit.createFile(pair.approved, { overwrite: true, contents });
+  } else {
+    edit.renameFile(pair.received, pair.approved, { overwrite: true });
+  }
+}
+
+/**
+ * Moves each received file to the trash, so a mistake can be undone from there. A workspace edit
+ * cannot use the trash, so the files are deleted one by one.
+ */
+async function rejectPairs(
+  pairs: readonly UriPair[],
+  images: ImageCompareManager,
+): Promise<Outcome> {
+  const done: UriPair[] = [];
+  const noTrash: { pair: UriPair; error: unknown }[] = [];
+  for (const pair of pairs) {
+    images.close(pair);
+    try {
+      await vscode.workspace.fs.delete(pair.received, { useTrash: true });
+      done.push(pair);
+    } catch (error) {
+      noTrash.push({ pair, error });
     }
   }
-  // Close the diff after deleting: deleting first drops unsaved edits without a save prompt.
-  await closeDiffTabs(pair);
-  return true;
+  const failed: UriPair[] = [];
+  if (noTrash.length > 0) {
+    if (await offerPermanentDelete(noTrash)) {
+      for (const { pair } of noTrash) {
+        try {
+          await vscode.workspace.fs.delete(pair.received, { useTrash: false });
+          done.push(pair);
+        } catch {
+          failed.push(pair);
+        }
+      }
+    } else {
+      failed.push(...noTrash.map(({ pair }) => pair));
+    }
+  }
+  // Close the diffs after deleting: deleting first drops unsaved edits without a save prompt.
+  for (const pair of done) {
+    await closeDiffTabs(pair);
+  }
+  return { done, failed };
 }
 
-/** Some systems have no trash, such as some remote and container file systems. */
-async function offerPermanentDelete(pair: UriPair, error: unknown): Promise<boolean> {
+/** Some systems have no trash, such as some remote and container file systems. Asks once. */
+async function offerPermanentDelete(
+  failures: readonly { pair: UriPair; error: unknown }[],
+): Promise<boolean> {
+  const [first] = failures;
+  if (!first) {
+    return false;
+  }
+  const message =
+    failures.length === 1
+      ? `Could not move ${fileName(first.pair.received)} to the trash (${errorText(first.error)}). Delete it permanently instead?`
+      : `Could not move ${String(failures.length)} received files to the trash (${errorText(first.error)}). Delete them permanently instead?`;
   const choice = await vscode.window.showWarningMessage(
-    `Could not move ${fileName(pair.received)} to the trash (${errorText(error)}). Delete it permanently instead?`,
+    message,
     { modal: true },
     'Delete Permanently',
   );
-  if (choice !== 'Delete Permanently') {
-    return false;
-  }
-  try {
-    await vscode.workspace.fs.delete(pair.received, { useTrash: false });
-    return true;
-  } catch {
-    return false;
-  }
+  return choice === 'Delete Permanently';
 }
 
 function errorText(error: unknown): string {
