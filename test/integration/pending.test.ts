@@ -1,6 +1,6 @@
 import * as assert from 'node:assert/strict';
 import * as vscode from 'vscode';
-import { activeApi, removeScratch, resetScratch, scratch, waitFor, writeFile } from './helpers';
+import { activeApi, removeScratch, resetScratch, scratch, waitFor } from './helpers';
 
 describe('Pending received files', () => {
   beforeEach(resetScratch);
