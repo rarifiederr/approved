@@ -117,19 +117,19 @@ export class PendingIndex implements vscode.Disposable, PairSource {
       // Catch up on anything the watcher missed while VS Code was in the background.
       vscode.window.onDidChangeWindowState(({ focused }) => {
         if (focused) {
-          void this.rescan(false);
+          void this.rescan({ quiet: false });
         }
       }),
       vscode.workspace.onDidChangeWorkspaceFolders(() => {
-        void this.rescan(true);
+        void this.rescan({ quiet: true, reset: true });
       }),
       onDidChangeSettings((changed) => {
         if (changed.some((name) => ['exclude', 'fileTokens', 'imageExtensions'].includes(name))) {
-          void this.rescan(true);
+          void this.rescan({ quiet: true, reset: true });
         }
       }),
     );
-    this.ready = this.rescan(true);
+    this.ready = this.rescan({ quiet: true, reset: true });
   }
 
   /** The received files, in no particular order. */
@@ -175,9 +175,17 @@ export class PendingIndex implements vscode.Disposable, PairSource {
     }
   }
 
-  /** Scans the workspace again from scratch. */
-  async rescan(quiet = false): Promise<void> {
-    this.watchFolders();
+  /**
+   * Scans the workspace again. A plain rescan only adds what the watchers missed: files that are
+   * gone drop out when the list is published, so a file created while the scan runs is never lost.
+   * With `reset`, after the settings or the folders change, it starts from nothing and watches the
+   * folders afresh.
+   */
+  async rescan(options: { quiet?: boolean; reset?: boolean } = {}): Promise<void> {
+    const { quiet = false, reset = false } = options;
+    if (reset) {
+      this.watchFolders();
+    }
     const folders = vscode.workspace.workspaceFolders ?? [];
     const results = await Promise.all(
       folders.map(async (folder) => {
@@ -196,9 +204,11 @@ export class PendingIndex implements vscode.Disposable, PairSource {
     if (this.disposed) {
       return;
     }
-    this.found.clear();
-    this.logged.clear();
-    this.logs.clear();
+    if (reset) {
+      this.found.clear();
+      this.logged.clear();
+      this.logs.clear();
+    }
     for (const { received } of results) {
       for (const uri of received) {
         this.add(uri);

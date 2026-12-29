@@ -21,6 +21,8 @@ import {
 } from '../integration/helpers';
 
 const WIDTH = 1400;
+/** The header of the Explorer's folder section, which collapses it to make room for Approvals. */
+const FOLDERS_HEADER = { x: 140, y: 81 };
 /** Where Dashboard.loads.received.png sits in the Explorer once revealed. */
 const EXPLORER_ROW = { x: 200, y: 194 };
 const HEIGHT = 860;
@@ -47,6 +49,8 @@ function capture(name: string): void {
 }
 
 async function settle(): Promise<void> {
+  // Park the pointer over the empty editor area so no hover tooltip shows.
+  run('xdotool', ['mousemove', '1000', '300']);
   await vscode.commands.executeCommand('notifications.clearAll');
   await pause(1200);
 }
@@ -128,6 +132,8 @@ describe('Screenshots', function () {
     await api.pending.ready;
     await vscode.commands.executeCommand('workbench.view.explorer');
     await vscode.commands.executeCommand('workbench.files.action.collapseExplorerFolders');
+    // Collapse the folder tree so the Approvals view gets the height of the side bar.
+    run('xdotool', ['mousemove', String(FOLDERS_HEADER.x), String(FOLDERS_HEADER.y), 'click', '1']);
     await vscode.commands.executeCommand('approved.approvals.focus');
     await settle();
     capture('approvals-view');
@@ -161,9 +167,11 @@ describe('Screenshots', function () {
       'Orders.list.received.json': '[]',
     });
     await announced;
+    run('xdotool', ['mousemove', '1000', '300']);
     await pause(1200);
     capture('new-files-notification');
     await vscode.commands.executeCommand('notifications.clearAll');
     await removeScratch();
+    run('xdotool', ['mousemove', String(FOLDERS_HEADER.x), String(FOLDERS_HEADER.y), 'click', '1']);
   });
 });

@@ -110,7 +110,7 @@ export function activate(context: vscode.ExtensionContext): ApprovedApi {
     command('approved.stopReview', () => {
       review.stop();
     }),
-    command('approved.refresh', () => pending.rescan(true)),
+    command('approved.refresh', () => pending.rescan({ quiet: true, reset: true })),
   );
 
   void vscode.commands.executeCommand('setContext', 'approved.active', true);
