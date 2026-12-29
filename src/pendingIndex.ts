@@ -10,6 +10,7 @@ import { matchesAny } from './glob';
 import {
   classifyUri,
   exists,
+  inFolderCase,
   pairOf,
   type PairSource,
   type UriClassification,
@@ -287,8 +288,10 @@ export class PendingIndex implements vscode.Disposable, PairSource {
     }
     const root = projectRootOfLog(uri.path);
     const entries = parseFailedComparisonLog(text, root).map((line) => {
-      const received = uri.with({ path: line.received });
-      return { received, approved: uri.with({ path: line.approved }) };
+      return {
+        received: inFolderCase(uri.with({ path: line.received })),
+        approved: inFolderCase(uri.with({ path: line.approved })),
+      };
     });
     const present = await Promise.all(entries.map((entry) => exists(entry.received)));
     if (this.disposed) {

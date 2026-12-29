@@ -118,9 +118,23 @@ export function sameUri(a: vscode.Uri, b: vscode.Uri): boolean {
 
 /** Whether `uri` is `folder` or inside it. */
 export function isInside(uri: vscode.Uri, folder: vscode.Uri): boolean {
-  if (uri.scheme !== folder.scheme || uri.authority !== folder.authority) {
-    return false;
+  // toString() spells drive letters the same way however the paths were written.
+  const target = uri.toString();
+  const base = folder.toString().replace(/\/$/, '');
+  return target === base || target.startsWith(`${base}/`);
+}
+
+/**
+ * Spells `uri` the way the workspace folder does when it is inside it, so paths from logs and from
+ * VS Code compare equal as strings on Windows, where drive letters can differ in case.
+ */
+export function inFolderCase(uri: vscode.Uri): vscode.Uri {
+  const folder = vscode.workspace.getWorkspaceFolder(uri);
+  if (!folder) {
+    return uri;
   }
-  const base = folder.path.endsWith('/') ? folder.path : `${folder.path}/`;
-  return uri.path === folder.path || uri.path.startsWith(base);
+  const base = folder.uri.path.replace(/\/$/, '');
+  return uri.path.slice(0, base.length).toLowerCase() === base.toLowerCase()
+    ? uri.with({ path: base + uri.path.slice(base.length) })
+    : uri;
 }

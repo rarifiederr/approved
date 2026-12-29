@@ -4,6 +4,7 @@ import type { ApprovalsNode, FolderNode } from '../../src/views/approvalsView';
 import {
   activeApi,
   createFiles,
+  pause,
   removeScratch,
   resetScratch,
   resetSettings,
@@ -69,9 +70,7 @@ describe('Approvals view', () => {
     assert.ok(Date.now() - start <= 1000);
 
     start = Date.now();
-    const edit = new vscode.WorkspaceEdit();
-    edit.deleteFile(received);
-    await vscode.workspace.applyEdit(edit);
+    await vscode.commands.executeCommand('approved.approve', received);
     await waitFor('the file to leave the view', () => !api.view.nodeFor(received), 1000);
     assert.ok(Date.now() - start <= 1000);
   });
@@ -79,7 +78,10 @@ describe('Approvals view', () => {
   it('picks up files a test run writes straight to disk', async () => {
     const api = await activeApi();
     await api.pending.ready;
-    const received = scratch('Disk.write.received.txt');
+    // Like a test run, write into a folder that already exists and is being watched.
+    await createFiles({ 'disk/Existing.approved.txt': 'x' });
+    await pause(1000);
+    const received = scratch('disk/Disk.write.received.txt');
     await writeFile(received, 'x');
     await waitFor('the file in the view', () => api.view.nodeFor(received));
   });
