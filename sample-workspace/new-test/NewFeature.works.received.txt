@@ -1,0 +1,2 @@
+This test is new, so there is no approved file yet.
+Approving it creates NewFeature.works.approved.txt.

@@ -1,0 +1,10 @@
+dist
+out
+coverage
+.vscode-test
+node_modules
+*.vsix
+sample-workspace
+test/fixtures
+LICENSE
+package-lock.json

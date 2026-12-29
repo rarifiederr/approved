@@ -1,0 +1,68 @@
+{
+  "name": "approved",
+  "displayName": "Approved",
+  "description": "Compare, approve and reject Approval Tests received files, including screenshots.",
+  "version": "0.0.1",
+  "publisher": "rarifiederr",
+  "license": "GPL-3.0-or-later",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/rarifiederr/approved.git"
+  },
+  "bugs": {
+    "url": "https://github.com/rarifiederr/approved/issues"
+  },
+  "homepage": "https://github.com/rarifiederr/approved#readme",
+  "keywords": [
+    "approval tests",
+    "approvaltests",
+    "snapshot",
+    "received",
+    "approved"
+  ],
+  "categories": [
+    "Testing",
+    "Other"
+  ],
+  "engines": {
+    "vscode": "^1.107.0"
+  },
+  "activationEvents": [
+    "workspaceContains:**/*.received.*",
+    "workspaceContains:**/*.approved.*"
+  ],
+  "main": "./dist/extension.js",
+  "contributes": {},
+  "scripts": {
+    "vscode:prepublish": "node esbuild.mjs --production",
+    "build": "tsc -p . && node esbuild.mjs",
+    "typecheck": "tsc -p . --noEmit",
+    "watch": "node esbuild.mjs --watch",
+    "watch:tsc": "tsc -p . --watch --preserveWatchOutput",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "pretest": "npm run build",
+    "test": "npm run test:unit && npm run test:integration",
+    "test:unit": "c8 mocha",
+    "test:integration": "node scripts/run-integration-tests.mjs",
+    "package": "vsce package"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "@types/mocha": "^10.0.10",
+    "@types/node": "^22.20.8",
+    "@types/vscode": "1.107.0",
+    "@vscode/test-cli": "^0.0.16",
+    "@vscode/test-electron": "^4.0.0",
+    "@vscode/vsce": "^4.1.1",
+    "c8": "^11.0.0",
+    "esbuild": "^0.28.2",
+    "eslint": "^9.39.5",
+    "eslint-config-prettier": "^10.2.0",
+    "mocha": "^12.0.3",
+    "prettier": "^3.10.3",
+    "typescript": "~5.9.3",
+    "typescript-eslint": "^8.79.0"
+  }
+}
