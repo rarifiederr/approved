@@ -2,7 +2,7 @@
   "name": "approved",
   "displayName": "Approved",
   "description": "Compare, approve and reject Approval Tests received files, including screenshots.",
-  "version": "0.0.1",
+  "version": "0.2.0",
   "publisher": "rarifiederr",
   "license": "GPL-3.0-or-later",
   "repository": {
@@ -32,11 +32,126 @@
     "workspaceContains:**/*.approved.*"
   ],
   "main": "./dist/extension.js",
-  "contributes": {},
+  "contributes": {
+    "commands": [
+      {
+        "command": "approved.compare",
+        "title": "Compare with Approved",
+        "category": "Approved",
+        "icon": "$(diff)"
+      },
+      {
+        "command": "approved.compareWithReceived",
+        "title": "Compare with Received",
+        "category": "Approved",
+        "icon": "$(diff)"
+      },
+      {
+        "command": "approved.approve",
+        "title": "Approve",
+        "category": "Approved",
+        "icon": "$(check)"
+      },
+      {
+        "command": "approved.reject",
+        "title": "Reject (Discard Received)",
+        "category": "Approved",
+        "icon": "$(discard)"
+      }
+    ],
+    "menus": {
+      "explorer/context": [
+        {
+          "command": "approved.compare",
+          "when": "resourceScheme != git && resourceFilename =~ /\\.received\\./",
+          "group": "3_compare@10"
+        },
+        {
+          "command": "approved.compareWithReceived",
+          "when": "resourceScheme != git && resourceFilename =~ /\\.approved\\./ && resource in approved.approvedFilesWithReceived",
+          "group": "3_compare@10"
+        },
+        {
+          "command": "approved.approve",
+          "when": "resourceScheme != git && resourceFilename =~ /\\.received\\./",
+          "group": "3_compare@11"
+        },
+        {
+          "command": "approved.reject",
+          "when": "resourceScheme != git && resourceFilename =~ /\\.received\\./",
+          "group": "3_compare@12"
+        }
+      ],
+      "editor/title/context": [
+        {
+          "command": "approved.compare",
+          "when": "resourceScheme != git && resourceFilename =~ /\\.received\\./ && !isInDiffEditor",
+          "group": "3_compare@10"
+        },
+        {
+          "command": "approved.compareWithReceived",
+          "when": "resourceScheme != git && resourceFilename =~ /\\.approved\\./ && resource in approved.approvedFilesWithReceived",
+          "group": "3_compare@10"
+        },
+        {
+          "command": "approved.approve",
+          "when": "resourceScheme != git && resourceFilename =~ /\\.received\\./",
+          "group": "3_compare@11"
+        },
+        {
+          "command": "approved.reject",
+          "when": "resourceScheme != git && resourceFilename =~ /\\.received\\./",
+          "group": "3_compare@12"
+        }
+      ],
+      "editor/title": [
+        {
+          "command": "approved.approve",
+          "when": "approved.activeEditorIsApprovalDiff || activeWebviewPanelId == 'approved.imageCompare'",
+          "group": "navigation@1"
+        },
+        {
+          "command": "approved.reject",
+          "when": "approved.activeEditorIsApprovalDiff || activeWebviewPanelId == 'approved.imageCompare'",
+          "group": "navigation@2"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "approved.compare",
+          "when": "resourceFilename =~ /\\.(received|approved)\\./ || approved.activeEditorIsApprovalDiff || activeWebviewPanelId == 'approved.imageCompare'"
+        },
+        {
+          "command": "approved.compareWithReceived",
+          "when": "false"
+        },
+        {
+          "command": "approved.approve",
+          "when": "resourceFilename =~ /\\.(received|approved)\\./ || approved.activeEditorIsApprovalDiff || activeWebviewPanelId == 'approved.imageCompare'"
+        },
+        {
+          "command": "approved.reject",
+          "when": "resourceFilename =~ /\\.(received|approved)\\./ || approved.activeEditorIsApprovalDiff || activeWebviewPanelId == 'approved.imageCompare'"
+        }
+      ]
+    },
+    "keybindings": [
+      {
+        "command": "approved.approve",
+        "key": "alt+a",
+        "when": "(approved.activeEditorIsApprovalDiff && editorTextFocus || activeWebviewPanelId == 'approved.imageCompare') && !findInputFocussed"
+      },
+      {
+        "command": "approved.reject",
+        "key": "alt+r",
+        "when": "(approved.activeEditorIsApprovalDiff && editorTextFocus || activeWebviewPanelId == 'approved.imageCompare') && !findInputFocussed"
+      }
+    ]
+  },
   "scripts": {
     "vscode:prepublish": "node esbuild.mjs --production",
-    "build": "tsc -p . && node esbuild.mjs",
-    "typecheck": "tsc -p . --noEmit",
+    "build": "tsc -p . && tsc -p src/imageCompare/webview && node esbuild.mjs",
+    "typecheck": "tsc -p . --noEmit && tsc -p src/imageCompare/webview",
     "watch": "node esbuild.mjs --watch",
     "watch:tsc": "tsc -p . --watch --preserveWatchOutput",
     "lint": "eslint .",
@@ -45,8 +160,9 @@
     "pretest": "npm run build",
     "test": "npm run test:unit && npm run test:integration",
     "test:unit": "c8 mocha",
-    "test:integration": "node scripts/run-integration-tests.mjs",
-    "package": "vsce package"
+    "test:integration": "node scripts/run-integration-tests.mjs --label integration",
+    "package": "vsce package",
+    "test:screenshots": "node scripts/run-integration-tests.mjs --label screenshots"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",

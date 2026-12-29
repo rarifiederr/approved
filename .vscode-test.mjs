@@ -7,9 +7,7 @@ if (process.getuid?.() === 0) {
   launchArgs.push('--no-sandbox');
 }
 
-export default defineConfig({
-  label: 'integration',
-  files: 'out/test/integration/**/*.test.js',
+const shared = {
   version: process.env.VSCODE_TEST_VERSION ?? 'stable',
   workspaceFolder: './sample-workspace',
   launchArgs,
@@ -17,4 +15,18 @@ export default defineConfig({
     ui: 'bdd',
     timeout: 20000,
   },
-});
+};
+
+export default defineConfig([
+  {
+    label: 'integration',
+    files: 'out/test/integration/**/*.test.js',
+    ...shared,
+  },
+  {
+    // Pictures for pull requests: npm run test:screenshots (Linux, under Xvfb, needs xdotool).
+    label: 'screenshots',
+    files: 'out/test/screenshots/**/*.test.js',
+    ...shared,
+  },
+]);

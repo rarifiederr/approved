@@ -33,8 +33,14 @@ export default tseslint.config(
     },
   },
   {
-    // The naming module must stay free of the vscode API so it runs in plain unit tests.
-    files: ['src/naming/**/*.ts'],
+    // Pure modules stay free of the vscode API so they run in plain unit tests and the webview.
+    files: [
+      'src/naming/**/*.ts',
+      'src/imageCompare/diff.ts',
+      'src/imageCompare/imageTypes.ts',
+      'src/imageCompare/protocol.ts',
+      'src/imageCompare/webview/**/*.ts',
+    ],
     rules: {
       'no-restricted-imports': ['error', { paths: ['vscode'] }],
     },

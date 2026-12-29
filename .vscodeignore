@@ -1,5 +1,7 @@
 **
 !dist/extension.js
+!dist/webview/imageCompare.js
+!media/**
 !package.json
 !README.md
 !LICENSE

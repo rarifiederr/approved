@@ -1,4 +1,5 @@
-// Bundles the extension into dist/extension.js.
+// Bundles the extension into dist/extension.js and the image compare webview script into
+// dist/webview/imageCompare.js.
 // Usage: node esbuild.mjs [--production] [--watch]
 import * as esbuild from 'esbuild';
 
@@ -24,7 +25,7 @@ const problemMatcherPlugin = {
   },
 };
 
-const ctx = await esbuild.context({
+const extension = await esbuild.context({
   entryPoints: ['src/extension.ts'],
   bundle: true,
   format: 'cjs',
@@ -39,9 +40,25 @@ const ctx = await esbuild.context({
   plugins: [problemMatcherPlugin],
 });
 
+// The image compare view's script runs in the webview, a browser page.
+const webview = await esbuild.context({
+  entryPoints: ['src/imageCompare/webview/main.ts'],
+  bundle: true,
+  format: 'iife',
+  minify: production,
+  sourcemap: !production,
+  sourcesContent: false,
+  platform: 'browser',
+  target: 'es2022',
+  outfile: 'dist/webview/imageCompare.js',
+  logLevel: 'silent',
+  plugins: [problemMatcherPlugin],
+});
+
+const contexts = [extension, webview];
 if (watch) {
-  await ctx.watch();
+  await Promise.all(contexts.map((ctx) => ctx.watch()));
 } else {
-  await ctx.rebuild();
-  await ctx.dispose();
+  await Promise.all(contexts.map((ctx) => ctx.rebuild()));
+  await Promise.all(contexts.map((ctx) => ctx.dispose()));
 }
