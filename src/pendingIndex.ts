@@ -33,6 +33,30 @@ export class PendingIndex implements vscode.Disposable {
       watcher.onDidDelete((uri) => {
         this.remove(uri);
       }),
+      // File operations made through the API, such as Approve, arrive here at once, while the
+      // watcher can lag behind on some systems.
+      vscode.workspace.onDidCreateFiles(({ files }) => {
+        files.forEach((uri) => {
+          this.add(uri);
+        });
+      }),
+      vscode.workspace.onDidDeleteFiles(({ files }) => {
+        files.forEach((uri) => {
+          this.remove(uri);
+        });
+      }),
+      vscode.workspace.onDidRenameFiles(({ files }) => {
+        for (const { oldUri, newUri } of files) {
+          this.remove(oldUri);
+          this.add(newUri);
+        }
+      }),
+      // Catch up on anything the watcher missed while VS Code was in the background.
+      vscode.window.onDidChangeWindowState(({ focused }) => {
+        if (focused) {
+          void this.rescan();
+        }
+      }),
       vscode.workspace.onDidChangeWorkspaceFolders(() => {
         void this.rescan();
       }),
