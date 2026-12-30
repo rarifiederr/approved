@@ -190,12 +190,15 @@ async function approvePairs(
     return { done: [], failed };
   }
 
+  const caseFixed = new Set<UriPair>();
   for (const pair of ready) {
-    await matchApprovedCase(pair);
+    if (await matchApprovedCase(pair)) {
+      caseFixed.add(pair);
+    }
   }
   const edit = new vscode.WorkspaceEdit();
   for (const pair of ready) {
-    await addApproval(edit, pair);
+    await addApproval(edit, pair, caseFixed.has(pair));
   }
   if (await vscode.workspace.applyEdit(edit)) {
     return { done: ready, failed };
@@ -210,16 +213,29 @@ async function approvePairs(
       continue;
     }
     const single = new vscode.WorkspaceEdit();
-    await addApproval(single, pair);
+    await addApproval(single, pair, caseFixed.has(pair));
     ((await vscode.workspace.applyEdit(single)) ? done : failed).push(pair);
   }
   return { done, failed };
 }
 
-async function addApproval(edit: vscode.WorkspaceEdit, pair: UriPair): Promise<void> {
-  if (settingsFor(pair.received).approveAction === 'copy') {
+/**
+ * Adds one approval to `edit`. After {@link matchApprovedCase} renamed the approved file, a rename
+ * in a workspace edit would bring back the old case, which VS Code remembers for the file, so the
+ * contents are written over the approved file and the received file is deleted instead.
+ */
+async function addApproval(
+  edit: vscode.WorkspaceEdit,
+  pair: UriPair,
+  caseFixed = false,
+): Promise<void> {
+  const copy = settingsFor(pair.received).approveAction === 'copy';
+  if (copy || caseFixed) {
     const contents = await vscode.workspace.fs.readFile(pair.received);
     edit.createFile(pair.approved, { overwrite: true, contents });
+    if (!copy) {
+      edit.deleteFile(pair.received);
+    }
   } else {
     edit.renameFile(pair.received, pair.approved, { overwrite: true });
   }
@@ -231,15 +247,17 @@ async function addApproval(edit: vscode.WorkspaceEdit, pair: UriPair): Promise<v
  * name, which a case-sensitive machine such as CI would not find, so rename it to the new case
  * first. A workspace edit can't do this: it treats the two names as one file.
  */
-async function matchApprovedCase(pair: UriPair): Promise<void> {
+async function matchApprovedCase(pair: UriPair): Promise<boolean> {
   const variant = await caseVariant(pair.approved);
   if (!variant) {
-    return;
+    return false;
   }
   try {
     await vscode.workspace.fs.rename(variant, pair.approved, { overwrite: false });
+    return true;
   } catch {
     // Approve anyway; the approved file keeps its old case.
+    return false;
   }
 }
 
