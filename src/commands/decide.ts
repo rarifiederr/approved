@@ -190,6 +190,9 @@ async function approvePairs(
     return { done: [], failed };
   }
 
+  for (const pair of ready) {
+    await matchApprovedCase(pair);
+  }
   const edit = new vscode.WorkspaceEdit();
   for (const pair of ready) {
     await addApproval(edit, pair);
@@ -214,18 +217,29 @@ async function approvePairs(
 }
 
 async function addApproval(edit: vscode.WorkspaceEdit, pair: UriPair): Promise<void> {
-  // On a case-insensitive file system (Windows, most Macs) the approved file may differ in case from
-  // the received file, after a test was renamed from `foo` to `Foo`. Writing over it would keep the
-  // old name, which a case-sensitive CI machine would not find, so remove it first.
-  const variant = await caseVariant(pair.approved);
-  if (variant) {
-    edit.deleteFile(variant);
-  }
   if (settingsFor(pair.received).approveAction === 'copy') {
     const contents = await vscode.workspace.fs.readFile(pair.received);
     edit.createFile(pair.approved, { overwrite: true, contents });
   } else {
     edit.renameFile(pair.received, pair.approved, { overwrite: true });
+  }
+}
+
+/**
+ * On a case-insensitive file system (Windows, most Macs) the approved file can differ in case from
+ * the received file, after a test was renamed from `foo` to `Foo`. Writing over it keeps the old
+ * name, which a case-sensitive machine such as CI would not find, so rename it to the new case
+ * first. A workspace edit can't do this: it treats the two names as one file.
+ */
+async function matchApprovedCase(pair: UriPair): Promise<void> {
+  const variant = await caseVariant(pair.approved);
+  if (!variant) {
+    return;
+  }
+  try {
+    await vscode.workspace.fs.rename(variant, pair.approved, { overwrite: false });
+  } catch {
+    // Approve anyway; the approved file keeps its old case.
   }
 }
 
