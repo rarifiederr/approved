@@ -10,9 +10,13 @@ name: Release
 #   OVSX_PAT  an Open VSX access token, for the rarifiederr namespace
 #
 # Every publish step skips a version that is already up, so a failed run can be re-run.
+#
+# Run it by hand from the Actions tab for a dry run: it runs the checks and packages the
+# package.json version, and publishes nothing.
 on:
   push:
     tags: ['v*']
+  workflow_dispatch:
 
 concurrency:
   group: release-${{ github.ref }}
@@ -45,11 +49,16 @@ jobs:
           node-version: 24
           cache: npm
 
-      - run: npm ci
+      - run: npm ci --ignore-scripts
 
       - name: Check the tag and read the release notes
         id: info
-        run: node scripts/release-info.mjs "$GITHUB_REF_NAME" release-notes.md
+        run: |
+          tag="$GITHUB_REF_NAME"
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            tag="v$(node -p "require('./package.json').version")"
+          fi
+          node scripts/release-info.mjs "$tag" release-notes.md
 
       - name: Package
         env:
@@ -74,6 +83,7 @@ jobs:
   marketplace:
     name: Publish to the VS Code Marketplace
     needs: package
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -83,7 +93,7 @@ jobs:
           node-version: 24
           cache: npm
 
-      - run: npm ci
+      - run: npm ci --ignore-scripts
 
       - uses: actions/download-artifact@v7
         with:
@@ -106,6 +116,7 @@ jobs:
   open-vsx:
     name: Publish to Open VSX
     needs: package
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -115,7 +126,7 @@ jobs:
           node-version: 24
           cache: npm
 
-      - run: npm ci
+      - run: npm ci --ignore-scripts
 
       - uses: actions/download-artifact@v7
         with:
@@ -138,6 +149,7 @@ jobs:
   github-release:
     name: GitHub release
     needs: [package, marketplace, open-vsx]
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     permissions:
       contents: write

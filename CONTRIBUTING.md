@@ -80,6 +80,9 @@ Versions below 1.0.0 go out as pre-releases. It needs these repository secrets:
 
 A failed run can be re-run: each publish step skips a version that is already up.
 
+To try the workflow without publishing, run **Release** by hand from the Actions tab. It runs the
+checks and packages the `package.json` version, and stops there.
+
 ## Icon
 
 `images/icon.png` is drawn by `scripts/make-icon.py` (Python 3 and Pillow):
