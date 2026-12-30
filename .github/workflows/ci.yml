@@ -4,6 +4,8 @@ on:
   push:
     branches: [master]
   pull_request:
+  # The release workflow runs the same checks before it publishes.
+  workflow_call:
   workflow_dispatch:
     inputs:
       screenshots_folder:
@@ -85,6 +87,8 @@ jobs:
 
   screenshots:
     name: Screenshots
+    # Not needed when the release workflow runs these checks for a tag.
+    if: ${{ !startsWith(github.ref, 'refs/tags/') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -110,6 +114,9 @@ jobs:
 
       - name: Take screenshots
         run: xvfb-run -a -s "-screen 0 1400x860x24" npm run test:screenshots
+
+      - name: Make the README animation
+        run: convert -delay 180 -loop 0 screenshots/gif-*.png -resize 1000x -layers Optimize screenshots/compare-approve.gif
 
       - uses: actions/upload-artifact@v7
         if: always()
@@ -152,7 +159,7 @@ jobs:
             git worktree add --orphan -b screenshots "$branch_dir"
           fi
           mkdir -p "$branch_dir/$FOLDER"
-          cp screenshots/*.png "$branch_dir/$FOLDER/"
+          cp screenshots/*.png screenshots/*.gif "$branch_dir/$FOLDER/"
           cd "$branch_dir"
           git add -A
           git commit -m "Screenshots for $FOLDER from ${GITHUB_SHA::7}"

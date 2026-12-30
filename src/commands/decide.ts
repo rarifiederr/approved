@@ -2,7 +2,7 @@ import * as vscode from 'vscode';
 import { settingsFor } from '../config';
 import { closeDiffTabs } from '../compareTabs';
 import type { ImageCompareManager } from '../imageCompare/panel';
-import { exists, fileName, sameUri, type UriPair } from '../pairs';
+import { exists, fileName, parentOf, sameUri, type UriPair } from '../pairs';
 import { targetPairs, targetUris } from './targets';
 
 /** How long the status bar message after an approval or a rejection stays up. */
@@ -214,12 +214,44 @@ async function approvePairs(
 }
 
 async function addApproval(edit: vscode.WorkspaceEdit, pair: UriPair): Promise<void> {
+  // On a case-insensitive file system (Windows, most Macs) the approved file may differ in case from
+  // the received file, after a test was renamed from `foo` to `Foo`. Writing over it would keep the
+  // old name, which a case-sensitive CI machine would not find, so remove it first.
+  const variant = await caseVariant(pair.approved);
+  if (variant) {
+    edit.deleteFile(variant);
+  }
   if (settingsFor(pair.received).approveAction === 'copy') {
     const contents = await vscode.workspace.fs.readFile(pair.received);
     edit.createFile(pair.approved, { overwrite: true, contents });
   } else {
     edit.renameFile(pair.received, pair.approved, { overwrite: true });
   }
+}
+
+/**
+ * The file that `uri` names on a case-insensitive file system when its name differs only in case,
+ * such as `foo.approved.txt` for `Foo.approved.txt`, or `undefined` when there is none.
+ */
+export async function caseVariant(uri: vscode.Uri): Promise<vscode.Uri | undefined> {
+  if (!(await exists(uri))) {
+    return undefined;
+  }
+  const name = fileName(uri);
+  let entries: [string, vscode.FileType][];
+  try {
+    entries = await vscode.workspace.fs.readDirectory(parentOf(uri));
+  } catch {
+    return undefined;
+  }
+  if (entries.some(([entry]) => entry === name)) {
+    return undefined;
+  }
+  const lower = name.toLowerCase();
+  const match = entries.find(
+    ([entry, type]) => entry.toLowerCase() === lower && type !== vscode.FileType.Directory,
+  );
+  return match ? vscode.Uri.joinPath(parentOf(uri), match[0]) : undefined;
 }
 
 /**

@@ -70,6 +70,9 @@ export class PendingIndex implements vscode.Disposable, PairSource {
   private folderWatchers: vscode.Disposable[] = [];
   private readonly changeEmitter = new vscode.EventEmitter<PendingChange>();
   private readonly logEmitter = new vscode.EventEmitter<vscode.Uri>();
+  private readonly foreignLogEmitter = new vscode.EventEmitter<vscode.Uri>();
+  /** Logs already reported through {@link onDidFindForeignLog}, by URI string. */
+  private readonly foreignLogs = new Set<string>();
   private timer: ReturnType<typeof setTimeout> | undefined;
   private snapshot: PendingItem[] = [];
   private byReceived = new Map<string, PendingItem>();
@@ -84,6 +87,12 @@ export class PendingIndex implements vscode.Disposable, PairSource {
   readonly onDidChange = this.changeEmitter.event;
   /** Fires when a failed comparison log is found or rewritten. */
   readonly onDidReadLog = this.logEmitter.event;
+  /**
+   * Fires once per log when none of the paths in it are inside this window's workspace folders, as
+   * when the tests ran on the host and VS Code is attached to a container, or the other way round.
+   * Pairing then falls back to file names.
+   */
+  readonly onDidFindForeignLog = this.foreignLogEmitter.event;
   /** Resolves once the first scan of the workspace is done. */
   readonly ready: Promise<void>;
 
@@ -317,6 +326,13 @@ export class PendingIndex implements vscode.Disposable, PairSource {
     if (this.disposed) {
       return;
     }
+    const foreign =
+      entries.length > 0 &&
+      entries.every((entry) => !vscode.workspace.getWorkspaceFolder(entry.received));
+    if (foreign && !this.foreignLogs.has(uri.toString())) {
+      this.foreignLogs.add(uri.toString());
+      this.foreignLogEmitter.fire(uri);
+    }
     this.dropLog(uri);
     const keys: string[] = [];
     entries.forEach((entry, i) => {
@@ -442,6 +458,7 @@ export class PendingIndex implements vscode.Disposable, PairSource {
     }
     this.changeEmitter.dispose();
     this.logEmitter.dispose();
+    this.foreignLogEmitter.dispose();
   }
 }
 
