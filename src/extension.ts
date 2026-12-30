@@ -87,6 +87,13 @@ export function activate(context: vscode.ExtensionContext): ApprovedApi {
     statusBar,
     notifier,
     pending.onDidReadLog((uri) => void gitignoreHint.check(uri)),
+    pending.onDidFindForeignLog((uri) => {
+      const where = vscode.workspace.asRelativePath(uri, true);
+      output.warn(`${where} lists paths outside this window; pairing by file name instead.`);
+      void vscode.window.showInformationMessage(
+        `The Approval Tests log ${where} lists paths outside this window, as happens when the tests run on another machine or in a container. Approved is pairing files by name instead.`,
+      );
+    }),
     new ApprovalDiffContext(),
     vscode.workspace.registerTextDocumentContentProvider(
       MISSING_APPROVED_SCHEME,

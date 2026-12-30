@@ -1,0 +1,175 @@
+name: Release
+
+# Push a tag such as v1.0.0 to publish that version. The tag has to match the version in
+# package.json, and CHANGELOG.md needs a "## [1.0.0]" section, which becomes the release notes.
+# Versions below 1.0.0 go out as pre-releases.
+#
+# Needs two repository secrets:
+#   VSCE_PAT  an Azure DevOps personal access token with the Marketplace "Manage" scope, for the
+#             rarifiederr publisher
+#   OVSX_PAT  an Open VSX access token, for the rarifiederr namespace
+#
+# Every publish step skips a version that is already up, so a failed run can be re-run.
+#
+# Run it by hand from the Actions tab for a dry run: it runs the checks and packages the
+# package.json version, and publishes nothing.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Checks
+    uses: ./.github/workflows/ci.yml
+    # CI's screenshot job asks for write access, and a called workflow can't ask for more than this.
+    # It doesn't run for tags, and every other CI job keeps read-only access.
+    permissions:
+      contents: write
+
+  package:
+    name: Package
+    needs: checks
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.info.outputs.version }}
+      prerelease: ${{ steps.info.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci --ignore-scripts
+
+      - name: Check the tag and read the release notes
+        id: info
+        run: |
+          tag="$GITHUB_REF_NAME"
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            tag="v$(node -p "require('./package.json').version")"
+          fi
+          node scripts/release-info.mjs "$tag" release-notes.md
+
+      - name: Package
+        env:
+          VERSION: ${{ steps.info.outputs.version }}
+          PRERELEASE: ${{ steps.info.outputs.prerelease }}
+        run: |
+          flags=()
+          if [ "$PRERELEASE" = true ]; then flags+=(--pre-release); fi
+          npx vsce package "${flags[@]}" --out "approved-$VERSION.vsix"
+
+      - name: Check the VSIX installs
+        run: node scripts/check-vsix-installs.mjs "approved-${{ steps.info.outputs.version }}.vsix"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release
+          path: |
+            approved-*.vsix
+            release-notes.md
+          if-no-files-found: error
+
+  marketplace:
+    name: Publish to the VS Code Marketplace
+    needs: package
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci --ignore-scripts
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: release
+
+      - name: Publish
+        env:
+          VSCE_PAT: ${{ secrets.VSCE_PAT }}
+          VERSION: ${{ needs.package.outputs.version }}
+          PRERELEASE: ${{ needs.package.outputs.prerelease }}
+        run: |
+          if [ -z "$VSCE_PAT" ]; then
+            echo "::error::The VSCE_PAT repository secret is not set."
+            exit 1
+          fi
+          flags=(--skip-duplicate)
+          if [ "$PRERELEASE" = true ]; then flags+=(--pre-release); fi
+          npx vsce publish "${flags[@]}" --packagePath "approved-$VERSION.vsix"
+
+  open-vsx:
+    name: Publish to Open VSX
+    needs: package
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci --ignore-scripts
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: release
+
+      - name: Publish
+        env:
+          OVSX_PAT: ${{ secrets.OVSX_PAT }}
+          VERSION: ${{ needs.package.outputs.version }}
+          PRERELEASE: ${{ needs.package.outputs.prerelease }}
+        run: |
+          if [ -z "$OVSX_PAT" ]; then
+            echo "::error::The OVSX_PAT repository secret is not set."
+            exit 1
+          fi
+          flags=(--skip-duplicate)
+          if [ "$PRERELEASE" = true ]; then flags+=(--pre-release); fi
+          npx ovsx publish "approved-$VERSION.vsix" "${flags[@]}"
+
+  github-release:
+    name: GitHub release
+    needs: [package, marketplace, open-vsx]
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: release
+
+      - name: Create the release with the VSIX attached
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          VERSION: ${{ needs.package.outputs.version }}
+          PRERELEASE: ${{ needs.package.outputs.prerelease }}
+        run: |
+          flags=()
+          if [ "$PRERELEASE" = true ]; then flags+=(--prerelease); fi
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release upload "$TAG" "approved-$VERSION.vsix" --clobber --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create "$TAG" "approved-$VERSION.vsix" --repo "$GITHUB_REPOSITORY" \
+              --title "Approved $VERSION" --notes-file release-notes.md --verify-tag "${flags[@]}"
+          fi

@@ -1,52 +1,63 @@
 # Approved
 
-A VS Code extension that makes accepting and rejecting [Approval Tests](https://approvaltests.com/)
-results fast. When a test fails, Approval Tests writes a `*.received.*` file next to the
-`*.approved.*` file. Approved lets you right-click the received file to compare it with the approved
-file (a text diff, or an image compare for screenshots), then approve or reject it.
+Review [Approval Tests](https://approvaltests.com/) results without leaving VS Code. When a test
+fails, Approval Tests writes a `*.received.*` file next to the `*.approved.*` file. Approved lists
+those files, compares each pair (a text diff, or an image compare for screenshots) and lets you
+approve or reject it with one click or one key.
 
-> **Status:** early development. Compare, Approve, Reject, the Approvals view, bulk actions and
-> review mode work; the Marketplace release comes next. See the
-> [roadmap](https://github.com/rarifiederr/approved/issues/1).
+![Comparing and approving a text file and a screenshot](images/compare-approve.gif)
 
-## Using it
+> Approved is a community extension that works with Approval Tests. It is not an official Approval
+> Tests project.
 
-Right-click a `*.received.*` file in the Explorer or on its editor tab:
+## Features
 
-| Command                       | What it does                                                                                      |
-| ----------------------------- | ------------------------------------------------------------------------------------------------- |
-| **Compare with Approved**     | Opens a diff, approved on the left and received on the right. Screenshots open the image compare. |
-| **Approve**                   | Moves the received file over the approved file. Works on a multi-file selection.                  |
-| **Reject (Discard Received)** | Moves the received file to the trash and keeps the approved file.                                 |
+- **Compare with Approved** from the Explorer, the editor tab or the Approvals view: approved on
+  the left, received on the right. A brand new test is compared against an empty document.
+- **Image compare** for screenshots: side by side, pixel difference, swipe and onion skin, with zoom
+  and a tolerance slider.
+- **Approve** moves the received file over the approved file. **Reject** sends the received file to
+  the trash.
+- **Approvals view** in the Explorer lists every received file waiting for a decision, and the
+  status bar shows how many there are.
+- **Review mode** steps through every pending pair: Approve, Reject or Skip moves straight on.
+- Works with every Approval Tests port (Java, .NET, Python, Node, Go, C++, Swift and more), in
+  multi-root workspaces, and over Remote SSH, WSL, Dev Containers and Codespaces.
 
-On an approved file that has a received file next to it, **Compare with Received** opens the same
-compare. A brand new test with no approved file yet is compared against an empty document.
+![The image compare view in Difference mode](images/image-compare.png)
 
-While a compare is open, the **✓ Approve** and **✗ Reject** buttons in the editor title bar, or
-`Alt+A` and `Alt+R`, decide it without going back to the Explorer. Those keys do nothing anywhere
-else.
+## Getting started
 
-### Reviewing a test run
+1. Install Approved.
+2. Run your tests. Each failing test leaves a `.received.` file next to its `.approved.` file.
+3. Click a file in the **Approvals** view, or right-click a received file and pick **Compare with
+   Approved**.
+4. Press **✓ Approve** (`Alt+A`) or **✗ Reject** (`Alt+R`) in the compare's title bar.
 
-The **Approvals** view in the Explorer lists every received file waiting for a decision, grouped by
-folder. Click a file to compare it, or use the buttons on its row. Files with no approved file yet
-are marked "new". The status bar shows how many files are waiting.
+To go through a whole test run, press **▷ Review** at the top of the Approvals view.
 
-| Command                           | What it does                                                                          |
-| --------------------------------- | ------------------------------------------------------------------------------------- |
-| **Review Received Files**         | Opens the first pending pair. Approve, Reject or Skip moves straight to the next one. |
-| **Skip** (`Alt+S`)                | Leaves the pair as it is and moves on. Only during a review.                          |
-| **Next / Previous Received File** | Moves through the pending files without deciding.                                     |
-| **Approve All / Reject All**      | Every pending file, or one folder from the Explorer or the Approvals view.            |
+![The Approvals view listing received files by folder](images/approvals-view.png)
 
-A review ends with a summary of how many files were approved, rejected and skipped. When a test run
-writes new received files, one notification offers to start a review.
+## Commands and keys
 
-Approval Tests for Java, Python, Go and Node also write
-`.approval_tests_temp/.failed_comparison.log`. When it is there, Approved pairs files the way the
-log says, which matters for custom namers, and offers to add the folder to `.gitignore`.
+| Command                           | Key     | What it does                                                              |
+| --------------------------------- | ------- | ------------------------------------------------------------------------- |
+| **Compare with Approved**         |         | Opens the diff or the image compare for a received file                   |
+| **Compare with Received**         |         | The same, from an approved file that has a received file next to it       |
+| **Approve**                       | `Alt+A` | Moves the received file over the approved file; works on several files    |
+| **Reject (Discard Received)**     | `Alt+R` | Moves the received file to the trash and keeps the approved file          |
+| **Review Received Files**         |         | Opens the first pending pair; each decision moves to the next             |
+| **Skip**                          | `Alt+S` | Leaves the pair as it is and moves on, during a review                    |
+| **Next / Previous Received File** |         | Moves through the pending files without deciding                          |
+| **Approve All / Reject All**      |         | Every pending file, or one folder from the Explorer or the Approvals view |
+| **Refresh**                       |         | Looks for received files again, if the file watcher missed some           |
 
-### Settings
+The keys only work while an approval compare is in front, so they don't clash with other shortcuts.
+Change them in **Keyboard Shortcuts** by searching for `approved.`.
+
+In the image compare, `1` to `4` switch modes, and `+`, `-` and `0` zoom in, zoom out and fit.
+
+## Settings
 
 | Setting                    | Default                         | What it does                                                       |
 | -------------------------- | ------------------------------- | ------------------------------------------------------------------ |
@@ -58,27 +69,56 @@ log says, which matters for custom namers, and offers to add the folder to `.git
 | `approved.imageExtensions` | `png`, `jpg`, `svg`, …          | Files that open in the image compare                               |
 | `approved.onNewReceived`   | `notify`                        | `notify`, `openDiff` (open the compare) or `none` after a test run |
 
-### Image compare
+## Using it with your Approval Tests port
 
-Screenshots (`.png`, `.jpg`, `.jpeg`, `.gif`, `.bmp`, `.webp`, `.svg`) open in a view with four
-modes; the last one used is remembered.
+Approval Tests calls a _reporter_ when a test fails. The smoothest setup with Approved is a quiet
+reporter: it writes the received file and does nothing else, and Approved picks the file up, lists
+it in the Approvals view and offers a review. The same setup suits CI, where nothing should open.
 
-| Mode         | Key | What it shows                                                                        |
-| ------------ | --- | ------------------------------------------------------------------------------------ |
-| Side by side | `1` | Both images with zoom and scrolling kept in step                                     |
-| Difference   | `2` | Changed pixels in magenta over a faded approved image, with a count and a percentage |
-| Swipe        | `3` | The images on top of each other with a divider to drag                               |
-| Onion skin   | `4` | The received image faded over the approved one                                       |
+| Port   | Quiet reporter                                                     |
+| ------ | ------------------------------------------------------------------ |
+| Java   | `@UseReporter(QuietReporter.class)`                                |
+| .NET   | `[UseReporter(typeof(QuietReporter))]`                             |
+| Python | `verify(result, options=Options().with_reporter(ReportQuietly()))` |
+| Others | See your port's reporter docs                                      |
 
-`+`, `-` and `0` zoom in, zoom out and fit to the window. The header shows each image's size and
-flags a change of dimensions; pixels outside the overlapping area show in amber. A tolerance slider
-in Difference mode ignores small color changes such as anti-aliasing noise. The view reloads when
-a test run rewrites either file.
+A reporter that opens a diff tool still works alongside Approved: the received file shows up in the
+Approvals view either way, and **Compare with Approved** gives you the Approve and Reject buttons.
 
-## How files are paired
+Approval Tests for Java, Python, Go and Node also write
+`.approval_tests_temp/.failed_comparison.log`. When it is there, Approved pairs files the way the
+log says, which matters for custom namers, and offers to add the folder to `.gitignore`.
 
-Every Approval Tests port writes the received and approved files in the same folder, with names that
-differ only by the `.received.` / `.approved.` token:
+## Dev containers, WSL, SSH and Codespaces
+
+Approved runs where your files are, next to your tests. To give everyone on a project the extension
+inside its dev container, add it to `.devcontainer/devcontainer.json`:
+
+```json
+{
+  "customizations": {
+    "vscode": {
+      "extensions": ["rarifiederr.approved"]
+    }
+  }
+}
+```
+
+Things that work differently in a container:
+
+- Docker Desktop bind mounts can be slow to report new files. Approved looks again when the window
+  gets focus, and the **Refresh** button on the Approvals view looks right away.
+- Many containers have no trash. **Reject** then asks before it deletes a received file for good.
+- If your tests run on the host but VS Code is attached to the container (or the other way round),
+  the paths in `.failed_comparison.log` don't match. Approved says so once and pairs files by name.
+- **Approve** replaces the approved file with the received file, as Approval Tests' own approve
+  scripts do, so the approved file takes the received file's owner and permissions. If your tests
+  run as `root` in the container, run them as your own user to keep the files yours on the host.
+
+## FAQ
+
+**Which file names does it understand?**
+Any name with `.received.` or `.approved.` in it, as every Approval Tests port writes them:
 
 ```text
 ClassName.methodName.received.png   ↔   ClassName.methodName.approved.png
@@ -86,68 +126,26 @@ test_file.test_name.received.txt    ↔   test_file.test_name.approved.txt
 Report.render.received.html.txt     ↔   Report.render.approved.html.txt
 ```
 
-Approved looks only at the file name, uses the last token in it, and keeps everything after the
-token as the extension.
+The last token in the name counts, and everything after it is kept as the extension. If your setup
+uses other words, set `approved.fileTokens`.
+
+**Does it run my tests?**
+No. Run them the way you do now; Approved notices the received files they write.
+
+**My test was renamed from `foo` to `Foo`. Which name does the approved file get?**
+The received file's, `Foo`, even on Windows and macOS where the old file differs only in case, so
+the test still passes on a case-sensitive machine.
+
+**I approved the wrong file. How do I get the old one back?**
+Approved files belong in source control, so restore it from there, for example with **Discard
+Changes** in the Source Control view.
 
 ## Contributing
 
-### In a dev container (recommended)
-
-You need Docker and the
-[Dev Containers](https://marketplace.visualstudio.com/items?itemName=ms-vscode-remote.remote-containers)
-extension; nothing else has to be installed.
-
-1. Clone the repo and open it in VS Code.
-2. Run **Dev Containers: Reopen in Container**. The container installs the dependencies with
-   `npm ci`.
-3. Run `npm run build && npm test` in the terminal, or press **F5** (Run Extension) to open the
-   `sample-workspace` folder with the extension loaded.
-
-### In GitHub Codespaces
-
-[Open the repo in Codespaces](https://codespaces.new/rarifiederr/approved). The same dev container
-runs there with no changes.
-
-### On your own machine
-
-Install Node.js 24 or later, then:
-
-```sh
-npm ci
-npm run build
-npm test
-```
-
-On Linux without a display, the integration tests run under `xvfb-run` when it is installed.
-
-### Scripts
-
-| Script                     | What it does                                                    |
-| -------------------------- | --------------------------------------------------------------- |
-| `npm run build`            | Type-checks, compiles the tests and bundles `dist/extension.js` |
-| `npm run watch`            | Rebuilds the bundle on every change (used by F5)                |
-| `npm run lint`             | ESLint                                                          |
-| `npm run format`           | Prettier                                                        |
-| `npm test`                 | Builds, then runs the unit and integration tests                |
-| `npm run test:unit`        | Unit tests with coverage (100% required for `src/naming`)       |
-| `npm run test:integration` | Integration tests inside VS Code, against `sample-workspace`    |
-| `npm run test:screenshots` | Screenshots of the commands into `screenshots/` (Linux, Xvfb)   |
-| `npm run package`          | Packages a `.vsix`                                              |
-
-### Layout
-
-| Folder              | What goes there                                         |
-| ------------------- | ------------------------------------------------------- |
-| `src/naming/`       | Pure file-pair logic, with no `vscode` import           |
-| `src/commands/`     | Compare, Approve and Reject commands                    |
-| `src/views/`        | The Approvals view and the status bar item              |
-| `src/imageCompare/` | The webview that compares screenshots                   |
-| `media/`            | Styles for the image compare webview                    |
-| `test/unit/`        | Mocha unit tests for pure modules                       |
-| `test/integration/` | Tests that run inside VS Code with `@vscode/test-cli`   |
-| `test/screenshots/` | Takes the screenshots used in pull requests             |
-| `sample-workspace/` | Approval Tests style files for F5 and integration tests |
+Bug reports and pull requests are welcome on [GitHub](https://github.com/rarifiederr/approved). See
+[CONTRIBUTING.md](https://github.com/rarifiederr/approved/blob/master/CONTRIBUTING.md) to build and
+test the extension.
 
 ## License
 
-[GPL-3.0](LICENSE)
+[GPL-3.0](LICENSE). The icon is based on the Approval Tests logo.

@@ -2,7 +2,7 @@
   "name": "approved",
   "displayName": "Approved",
   "description": "Compare, approve and reject Approval Tests received files, including screenshots.",
-  "version": "0.3.0",
+  "version": "1.0.0",
   "publisher": "rarifiederr",
   "license": "GPL-3.0-or-later",
   "repository": {
@@ -13,10 +13,17 @@
     "url": "https://github.com/rarifiederr/approved/issues"
   },
   "homepage": "https://github.com/rarifiederr/approved#readme",
+  "icon": "images/icon.png",
+  "galleryBanner": {
+    "color": "#1e2a33",
+    "theme": "dark"
+  },
   "keywords": [
     "approval tests",
     "approvaltests",
     "snapshot",
+    "snapshot testing",
+    "golden master",
     "received",
     "approved"
   ],
@@ -26,6 +33,17 @@
   ],
   "engines": {
     "vscode": "^1.107.0"
+  },
+  "extensionKind": [
+    "workspace"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": true
+    },
+    "virtualWorkspaces": {
+      "supported": true
+    }
   },
   "activationEvents": [
     "workspaceContains:**/*.received.*",
@@ -495,6 +513,7 @@
     "eslint": "^9.39.5",
     "eslint-config-prettier": "^10.2.0",
     "mocha": "^12.0.3",
+    "ovsx": "^1.5.0",
     "prettier": "^3.10.3",
     "typescript": "~5.9.3",
     "typescript-eslint": "^8.79.0"

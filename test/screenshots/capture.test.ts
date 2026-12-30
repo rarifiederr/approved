@@ -13,9 +13,11 @@ import {
   activeApi,
   closeAllEditors,
   createFiles,
+  exists,
   removeScratch,
   resetScratch,
   sample,
+  scratch,
   waitFor,
   waitForDiffTab,
 } from '../integration/helpers';
@@ -148,6 +150,52 @@ describe('Screenshots', function () {
     capture('review-mode');
     api.review.stop();
     await closeAllEditors();
+  });
+
+  it('compare and approve, frames for the README animation', async () => {
+    const api = await activeApi();
+    await resetScratch();
+    const read = (path: string): Thenable<Uint8Array> => vscode.workspace.fs.readFile(sample(path));
+    await createFiles({
+      'Invoice.total.approved.txt': 'Subtotal: 40.00\nTax: 4.00\nTotal: 44.00\n',
+      'Invoice.total.received.txt': 'Subtotal: 40.00\nTax: 3.20\nDiscount: -5.00\nTotal: 38.20\n',
+      'Checkout.page.approved.png': await read('screenshots/Dashboard.loads.approved.png'),
+      'Checkout.page.received.png': await read('screenshots/Dashboard.loads.received.png'),
+    });
+    const text = scratch('Invoice.total.received.txt');
+    const image = scratch('Checkout.page.received.png');
+    await waitFor('the demo files', () => api.pending.itemFor(text) && api.pending.itemFor(image));
+    await vscode.commands.executeCommand('approved.approvals.focus');
+    await settle();
+    capture('gif-1-pending');
+
+    await vscode.commands.executeCommand('approved.compare', text);
+    await waitForDiffTab();
+    await settle();
+    capture('gif-2-text-compare');
+    await vscode.commands.executeCommand('approved.approve');
+    await waitFor('the approval', async () => !(await exists(text)));
+    await pause(600);
+    run('xdotool', ['mousemove', '1000', '300']);
+    await pause(600);
+    capture('gif-3-text-approved');
+
+    await vscode.commands.executeCommand('approved.compare', image);
+    const panel = await waitFor('the image view', () => api.images.panelFor(image));
+    await waitFor('the difference', () => panel.stats, 15000);
+    await panel.setMode('difference');
+    await waitFor('the difference mode', () => panel.renderedMode === 'difference');
+    await settle();
+    capture('gif-4-image-compare');
+    await vscode.commands.executeCommand('approved.approve');
+    await waitFor('the approval', async () => !(await exists(image)));
+    await pause(600);
+    run('xdotool', ['mousemove', '1000', '300']);
+    await pause(600);
+    capture('gif-5-image-approved');
+
+    await closeAllEditors();
+    await removeScratch();
   });
 
   it('new received files notification', async () => {
