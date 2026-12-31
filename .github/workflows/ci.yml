@@ -61,8 +61,10 @@ jobs:
       - name: Unit tests
         run: npm run test:unit
 
-      - name: Cache VS Code for integration tests
-        uses: actions/cache@v6
+      # Restored and saved separately, because the cleanup step runs before actions/cache would save.
+      - name: Restore VS Code for integration tests
+        id: vscode-cache
+        uses: actions/cache/restore@v6
         with:
           path: .vscode-test
           key: vscode-test-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
@@ -70,6 +72,21 @@ jobs:
       # On Linux the script wraps the run in xvfb-run.
       - name: Integration tests
         run: npm run test:integration
+
+      - name: Save VS Code for the next run
+        if: steps.vscode-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: .vscode-test
+          key: ${{ steps.vscode-cache.outputs.cache-primary-key }}
+
+      # Keep this last. The self-hosted Mac isn't wiped between jobs, so remove the checkout and
+      # everything built in it, whether the job passed, failed or was cancelled.
+      - name: Clean up the workspace
+        if: always() && runner.environment == 'self-hosted'
+        shell: bash
+        run: |
+          find "${GITHUB_WORKSPACE:?}" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 
   package:
     name: Package VSIX
